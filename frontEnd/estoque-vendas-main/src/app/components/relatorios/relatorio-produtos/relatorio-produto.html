@@ -1,0 +1,55 @@
+<div class="relatorio-container">
+  <h2>Relatório de Produtos Ativos</h2>
+
+  <!-- CAMPO DE FILTRO -->
+  <div class="filtro-container">
+    <input
+      type="text"
+      [(ngModel)]="termoBusca"
+      placeholder="Filtrar por descrição, código de barras ou código interno..."
+      class="input-busca"
+    />
+  </div>
+
+  @if (carregando) {
+    <p>Carregando relatório...</p>
+  } @else if (erro) {
+    <p class="mensagem-erro">{{ erro }}</p>
+  } @else {
+    <table class="tabela-relatorio">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nome</th>
+          <th>Cód. Barras</th>
+          <th>Marca</th>
+          <th>Preço Custo</th>
+          <th>Preço Venda</th>
+          <th>Estoque</th>
+          <th>Data Cadastro</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- TROQUE produtos POR produtosFiltrados -->
+        @for (item of produtosFiltrados; track item.prod_id) {
+          <tr>
+            <td>{{ item.prod_id }}</td>
+            <td>{{ item.nome }}</td>
+            <td>{{ item.cod_barra }}</td>
+            <td>{{ item.marca }}</td>
+            <td>{{ item.preco_custo | currency:'BRL':'symbol':'1.2-2' }}</td>
+            <td>{{ item.preco_venda | currency:'BRL':'symbol':'1.2-2' }}</td>
+            <td>{{ item.quantidade }}</td>
+            <td>{{ item.data_cadastro | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ item.status }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="9">Nenhum produto encontrado para o filtro informado.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

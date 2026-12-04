@@ -63,6 +63,9 @@ export class Pedido implements OnInit {
 
   alternarAba(aba: 'cadastrar' | 'gerenciar'): void {
     this.abaAtiva = aba;
+    if (aba === 'cadastrar') {
+      this.carregarProdutos();
+    }
   }
 
   get valorTotalCarrinho(): number {
@@ -99,7 +102,7 @@ export class Pedido implements OnInit {
     );
   }
 
- selecionarCliente(cliente: ClienteSelectDTO): void {
+  selecionarCliente(cliente: ClienteSelectDTO): void {
     // Usamos o Number() para forçar a conversão caso venha como string
     // e o || null para caso venha undefined
     this.clienteIdSelecionado = cliente.id ? Number(cliente.id) : null; 
@@ -186,6 +189,7 @@ export class Pedido implements OnInit {
       subtotal: item.precoVenda * item.quantidade
     }));
     this.abaAtiva = 'cadastrar';
+    this.carregarProdutos();
   }
 
   cancelarEdicao(): void {
@@ -224,6 +228,7 @@ export class Pedido implements OnInit {
         this.carregando = false;
         this.authNotificacaoService.sucesso(resposta?.mensagem || 'Pedido salvo!');
         this.limparFormulario();
+        this.carregarProdutos();
       },
       error: (erro: HttpErrorResponse) => {
         this.carregando = false;

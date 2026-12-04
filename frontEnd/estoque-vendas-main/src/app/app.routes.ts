@@ -14,6 +14,7 @@ import { OsComponent } from './components/os/os';
 import { RelatoriosComponent } from './components/relatorios/relatorios';
 // IMPORTAÇÃO ADICIONADA:
 import { RelatorioUsuariosComponent } from './components/relatorios/relatorios-usuarios/relatorio-usuario';
+import { RelatorioProdutosComponent } from './components/relatorios/relatorio-produtos/relatorio-produto';
 
 // 1. ADICIONAMOS O IMPORT DO EQUIPAMENTO AQUI
 import { EquipamentoComponent } from './components/Equipamento/equipamento';
@@ -40,6 +41,7 @@ export const routes: Routes = [
     // ROTAS DE RELATÓRIOS (Antes da rota curinga)
     { path: 'relatorios', component: RelatoriosComponent, canActivate: [authGuard] },
     { path: 'relatorios/usuarios-inativos', component: RelatorioUsuariosComponent, canActivate: [authGuard] },
+    { path: 'relatorios/produtos', component: RelatorioProdutosComponent, canActivate: [authGuard] },
     
     // rota para caso o usuario digite algo que nao existe, ele cai no login de novo (SEMPRE POR ÚLTIMO)
     {path: '**', redirectTo: ''}
