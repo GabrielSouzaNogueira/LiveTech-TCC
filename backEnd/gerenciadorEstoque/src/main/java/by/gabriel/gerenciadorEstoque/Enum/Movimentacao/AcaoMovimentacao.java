@@ -4,6 +4,7 @@ public enum AcaoMovimentacao {
 
     CRIACAO,
     ATUALIZACAO,
-    EXCLUSAO
+    EXCLUSAO,
+    SISTEMA
 
 }

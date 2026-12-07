@@ -3,12 +3,15 @@ package by.gabriel.gerenciadorEstoque.Configuration;
 import by.gabriel.gerenciadorEstoque.Enum.Cliente.ClienteStatus;
 import by.gabriel.gerenciadorEstoque.Enum.Equipamento.EquipamentoStatus;
 import by.gabriel.gerenciadorEstoque.Enum.FormaPag.FormaPagStatus;
+import by.gabriel.gerenciadorEstoque.Enum.Movimentacao.AcaoMovimentacao;
+import by.gabriel.gerenciadorEstoque.Enum.Movimentacao.TipoEntidade;
 import by.gabriel.gerenciadorEstoque.Enum.Produto.ProdStatus;
 import by.gabriel.gerenciadorEstoque.Enum.Servicos.ServicosStatus;
 import by.gabriel.gerenciadorEstoque.Model.Cliente.Cliente;
 import by.gabriel.gerenciadorEstoque.Model.Cliente.ClienteTelefone;
 import by.gabriel.gerenciadorEstoque.Model.Equipamento.Equipamento;
 import by.gabriel.gerenciadorEstoque.Model.FormaPag.FormaPagto;
+import by.gabriel.gerenciadorEstoque.Model.Movimentacao.Movimentacao;
 import by.gabriel.gerenciadorEstoque.Model.Produto.Produto;
 import by.gabriel.gerenciadorEstoque.Model.Servicos.Servicos;
 import by.gabriel.gerenciadorEstoque.Model.Usuario.Usuario;
@@ -19,6 +22,7 @@ import by.gabriel.gerenciadorEstoque.Repository.Cliente.ClienteRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Cliente.ClienteTelefoneRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Equipamento.EquipamentoRepository;
 import by.gabriel.gerenciadorEstoque.Repository.FormPagRespository.FormPagRepository;
+import by.gabriel.gerenciadorEstoque.Repository.Movimentacao.MovimentacaoRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Produto.ProdutoRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Servicos.ServicosRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Usuario.UserRepository;
@@ -34,6 +38,7 @@ public class UserInitializer {
 
     @Bean
     public CommandLineRunner initDatabase(
+            MovimentacaoRepository movimentacaoRepository,
             UserRepository usuarioRepository,
             UsuarioTelefoneRepository usuarioTelefoneRepository,
             ClienteRepository clienteRepository,
@@ -52,7 +57,7 @@ public class UserInitializer {
                 System.out.println("Criando usuário administrador padrão de segurança...");
 
                 //METODO DE CADASTRO DE USUARIOS
-               cadastroUsuario(usuarioRepository,usuarioTelefoneRepository);
+                Usuario autorPadrao = cadastroUsuario(usuarioRepository, usuarioTelefoneRepository, movimentacaoRepository);
 
                 System.out.println("✅ Usuário padrão criado com sucesso!");
                 System.out.println("🔑 Credenciais: Usuário [ Gabriel ] | Senha [ 123 ]");
@@ -65,7 +70,7 @@ public class UserInitializer {
                     System.out.println("Criando clientes padrão de segurança...");
 
                     //METODO PARA CADASTRAR OS CLIENTES
-                    cadastroClientes(clienteRepository,clienteTelefoneRepository);
+                    cadastroClientes(clienteRepository, clienteTelefoneRepository, movimentacaoRepository, autorPadrao);
 
                     System.out.println("✅ Clientes padrões criados com sucesso!");
                     System.out.println("--------------------------------------------------");
@@ -80,7 +85,7 @@ public class UserInitializer {
                     System.out.println("Criando formas de pagamento padrão do sistema...");
 
                     //METODO CRIAÇÃO FORMAS DE PAGAMENTO
-                    cadastroFormaPag(formPagRepository);
+                    cadastroFormaPag(formPagRepository, movimentacaoRepository, autorPadrao);
                 }
 
                 //PRODUTOS
@@ -91,7 +96,7 @@ public class UserInitializer {
                     System.out.println("Criando produtos padrões do sistema...");
 
                     //METODO DE CADASTRO DE PRODUTOS
-                    cadastroProduto(produtoRepository);
+                    cadastroProduto(produtoRepository, movimentacaoRepository, autorPadrao);
 
                     System.out.println("✅ Produtos padrões criados com sucesso!");
                     System.out.println("--------------------------------------------------");
@@ -104,7 +109,7 @@ public class UserInitializer {
                     System.out.println("⚠️ Nenhum serviço encontrado no banco de dados!");
                     System.out.println("Criando serviços padrões do sistema...");
 
-                    cadastroServico(servicosRepository);
+                    cadastroServico(servicosRepository, movimentacaoRepository, autorPadrao);
 
                     System.out.println("✅ Serviços padrões criados com sucesso!");
                     System.out.println("--------------------------------------------------");
@@ -117,7 +122,7 @@ public class UserInitializer {
                     System.out.println("⚠️ Nenhum equipamento encontrado no banco de dados!");
                     System.out.println("Criando equipamentos padrões do sistema...");
 
-                    cadastroEquipamento(equipamentoRepository);
+                    cadastroEquipamento(equipamentoRepository, movimentacaoRepository, autorPadrao);
 
                     System.out.println("✅ Equipamentos padrões criados com sucesso!");
                     System.out.println("--------------------------------------------------");
@@ -132,108 +137,234 @@ public class UserInitializer {
     }
 
 
-    private void cadastroClientes(ClienteRepository clienteRepository, ClienteTelefoneRepository clienteTelefoneRepository) {
+    private Usuario cadastroUsuario(
+            UserRepository userRepository,
+            UsuarioTelefoneRepository usuarioTelefoneRepository,
+            MovimentacaoRepository movimentacaoRepository
+    ) {
+        Usuario adminPadrao1 = new Usuario(
+                "Gabriel",
+                "123",
+                "EmailTeste@email.com",
+                UserCargo.DEV,
+                UserStatus.ATIVO
+        );
+        userRepository.save(adminPadrao1);
 
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.USUARIO,
+                adminPadrao1.getUserId(),
+                null,
+                adminPadrao1.getNome(),
+                "NENHUM",
+                adminPadrao1
+        ));
+
+        UsuarioTelefone usuarioTelefonePadrao1 = new UsuarioTelefone(
+                null,
+                adminPadrao1
+        );
+        usuarioTelefoneRepository.save(usuarioTelefonePadrao1);
+
+        Usuario adminPadrao2 = new Usuario(
+                "Klaiver",
+                "123",
+                "",
+                UserCargo.DEV,
+                UserStatus.ATIVO
+        );
+        userRepository.save(adminPadrao2);
+
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.USUARIO,
+                adminPadrao2.getUserId(),
+                null,
+                adminPadrao2.getNome(),
+                "NENHUM",
+                adminPadrao1
+        ));
+
+        UsuarioTelefone usuarioTelefonePadrao2 = new UsuarioTelefone(
+                null,
+                adminPadrao2
+        );
+        usuarioTelefoneRepository.save(usuarioTelefonePadrao2);
+
+        return adminPadrao1;
+    }
+
+    private void cadastroClientes(
+            ClienteRepository clienteRepository,
+            ClienteTelefoneRepository clienteTelefoneRepository,
+            MovimentacaoRepository movimentacaoRepository,
+            Usuario autor
+    ) {
         Cliente cliente1 = new Cliente(
-
                 "Isadora",
                 "Souza Nogueira",
                 "IsadoraSouzaNogueira@gmail.com",
                 ClienteStatus.ATIVO
         );
         clienteRepository.save(cliente1);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.CLIENTE,
+                null,
+                cliente1.getId(),
+                cliente1.getNome() + " " + cliente1.getSobrenome(),
+                "NENHUM",
+                autor
+        ));
 
         ClienteTelefone telefone1 = new ClienteTelefone(
-
                 "62999263526",
                 cliente1
         );
         clienteTelefoneRepository.save(telefone1);
 
         Cliente cliente2 = new Cliente(
-
                 "Gabriel",
                 "Souza Nogueira",
                 "IsadoraSouzaNogueira@gmail.com",
                 ClienteStatus.ATIVO
         );
         clienteRepository.save(cliente2);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.CLIENTE,
+                null,
+                cliente2.getId(),
+                cliente2.getNome() + " " + cliente2.getSobrenome(),
+                "NENHUM",
+                autor
+        ));
 
         ClienteTelefone telefone2 = new ClienteTelefone(
-
                 "62999793005",
                 cliente2
         );
         clienteTelefoneRepository.save(telefone2);
 
         Cliente cliente3 = new Cliente(
-
                 "Klaiver",
                 "Matheus",
                 "IsadoraSouzaNogueira@gmail.com",
                 ClienteStatus.ATIVO
         );
         clienteRepository.save(cliente3);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.CLIENTE,
+                null,
+                cliente3.getId(),
+                cliente3.getNome() + " " + cliente3.getSobrenome(),
+                "NENHUM",
+                autor
+        ));
 
         ClienteTelefone telefone3 = new ClienteTelefone(
-
                 "6282946818",
                 cliente3
         );
         clienteTelefoneRepository.save(telefone3);
 
         Cliente cliente4 = new Cliente(
-
                 "Endgels",
                 "Lesley",
                 "",
                 ClienteStatus.ATIVO
         );
         clienteRepository.save(cliente4);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.CLIENTE,
+                null,
+                cliente4.getId(),
+                cliente4.getNome() + " " + cliente4.getSobrenome(),
+                "NENHUM",
+                autor
+        ));
 
         ClienteTelefone telefone4 = new ClienteTelefone(
-
                 null,
                 cliente4
         );
         clienteTelefoneRepository.save(telefone4);
-
     }
 
-    private void cadastroFormaPag(FormPagRepository formPagRepository) {
-
+    private void cadastroFormaPag(
+            FormPagRepository formPagRepository,
+            MovimentacaoRepository movimentacaoRepository,
+            Usuario autor
+    ) {
         FormaPagto formaPagto1 = new FormaPagto(
-
                 "PIX",
                 FormaPagStatus.ATIVO
         );
         formPagRepository.save(formaPagto1);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.FORMA_PAGAMENTO,
+                null,
+                formaPagto1.getId(),
+                "PIX",
+                "NENHUM",
+                autor
+        ));
 
         FormaPagto formaPagto2 = new FormaPagto(
-
                 "DINHEIRO",
                 FormaPagStatus.ATIVO
         );
         formPagRepository.save(formaPagto2);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.FORMA_PAGAMENTO,
+                null,
+                formaPagto2.getId(),
+                "DINHEIRO",
+                "NENHUM",
+                autor
+        ));
 
         FormaPagto formaPagto3 = new FormaPagto(
-
                 "CARTÃO DEBITO",
                 FormaPagStatus.ATIVO
         );
         formPagRepository.save(formaPagto3);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.FORMA_PAGAMENTO,
+                null,
+                formaPagto3.getId(),
+                "CARTÃO DEBITO",
+                "NENHUM",
+                autor
+        ));
 
         FormaPagto formaPagto4 = new FormaPagto(
-
                 "CARTÃO CREDITO",
                 FormaPagStatus.ATIVO
         );
         formPagRepository.save(formaPagto4);
-
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.FORMA_PAGAMENTO,
+                null,
+                formaPagto4.getId(),
+                "CARTÃO CREDITO",
+                "NENHUM",
+                autor
+        ));
     }
 
-    private void cadastroProduto(ProdutoRepository produtoRepository) {
-
+    private void cadastroProduto(
+            ProdutoRepository produtoRepository,
+            MovimentacaoRepository movimentacaoRepository,
+            Usuario autor
+    ) {
         Produto produto1 = new Produto(
                 "Capinha iPhone X Silicone",
                 "Apple",
@@ -244,6 +375,15 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto1);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto1.getProdId(),
+                produto1.getNome(),
+                "NENHUM",
+                autor
+        ));
 
         Produto produto2 = new Produto(
                 "Cabo USB-C Turbo 1m",
@@ -255,6 +395,15 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto2);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto2.getProdId(),
+                produto2.getNome(),
+                "NENHUM",
+                autor
+        ));
 
         Produto produto3 = new Produto(
                 "Cabo Lightning iPhone 1m",
@@ -266,6 +415,15 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto3);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto3.getProdId(),
+                produto3.getNome(),
+                "NENHUM",
+                autor
+        ));
 
         Produto produto4 = new Produto(
                 "Película de Vidro 3D iPhone 13",
@@ -277,6 +435,15 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto4);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto4.getProdId(),
+                produto4.getNome(),
+                "NENHUM",
+                autor
+        ));
 
         Produto produto5 = new Produto(
                 "Carregador Turbo 20W USB-C",
@@ -288,6 +455,15 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto5);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto5.getProdId(),
+                produto5.getNome(),
+                "NENHUM",
+                autor
+        ));
 
         Produto produto6 = new Produto(
                 "Fone de Ouvido Bluetooth TWS",
@@ -299,6 +475,15 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto6);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto6.getProdId(),
+                produto6.getNome(),
+                "NENHUM",
+                autor
+        ));
 
         Produto produto7 = new Produto(
                 "Power Bank 10000mAh",
@@ -310,6 +495,15 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto7);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto7.getProdId(),
+                produto7.getNome(),
+                "NENHUM",
+                autor
+        ));
 
         Produto produto8 = new Produto(
                 "Suporte Veicular Magnético",
@@ -321,6 +515,15 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto8);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto8.getProdId(),
+                produto8.getNome(),
+                "NENHUM",
+                autor
+        ));
 
         Produto produto9 = new Produto(
                 "Adaptador OTG USB-C para USB",
@@ -332,6 +535,15 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto9);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto9.getProdId(),
+                produto9.getNome(),
+                "NENHUM",
+                autor
+        ));
 
         Produto produto10 = new Produto(
                 "Caixa de Som Bluetooth Portátil",
@@ -343,53 +555,37 @@ public class UserInitializer {
                 ProdStatus.ATIVO
         );
         produtoRepository.save(produto10);
-
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.PRODUTO,
+                null,
+                produto10.getProdId(),
+                produto10.getNome(),
+                "NENHUM",
+                autor
+        ));
     }
 
-    private void cadastroUsuario(UserRepository userRepository, UsuarioTelefoneRepository usuarioTelefoneRepository) {
-
-        Usuario adminPadrao1 = new Usuario(
-                "Gabriel",
-                "123",
-                "EmailTeste@email.com",
-                UserCargo.DEV,
-                UserStatus.ATIVO
-        );
-
-        userRepository.save(adminPadrao1);
-
-        UsuarioTelefone usuarioTelefonePadrão1 = new UsuarioTelefone(
-                null,
-                adminPadrao1
-        );
-        usuarioTelefoneRepository.save(usuarioTelefonePadrão1);
-
-        Usuario adminPadrao2 = new Usuario(
-                "Klaiver",
-                "123",
-                "",
-                UserCargo.DEV,
-                UserStatus.ATIVO
-        );
-
-        userRepository.save(adminPadrao2);
-
-        UsuarioTelefone usuarioTelefonePadrao2 = new UsuarioTelefone(
-                null,
-                adminPadrao1
-        );
-        usuarioTelefoneRepository.save(usuarioTelefonePadrao2);
-
-    }
-
-    private void cadastroServico(ServicosRepository servicosRepository) {
-
+    private void cadastroServico(
+            ServicosRepository servicosRepository,
+            MovimentacaoRepository movimentacaoRepository,
+            Usuario autor
+    ) {
         Servicos servico1 = new Servicos(
                 "Troca de Tela Display LCD/OLED",
                 new BigDecimal("180.00"),
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico1);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico1.getDescServico(),
+                "NENHUM",
+                autor
+        ));
 
         Servicos servico2 = new Servicos(
                 "Substituição de Bateria",
@@ -397,6 +593,15 @@ public class UserInitializer {
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico2);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico2.getDescServico(),
+                "NENHUM",
+                autor
+        ));
 
         Servicos servico3 = new Servicos(
                 "Troca de Conector de Carga",
@@ -404,6 +609,15 @@ public class UserInitializer {
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico3);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico3.getDescServico(),
+                "NENHUM",
+                autor
+        ));
 
         Servicos servico4 = new Servicos(
                 "Limpeza Interna e Desoxidação",
@@ -411,6 +625,15 @@ public class UserInitializer {
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico4);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico4.getDescServico(),
+                "NENHUM",
+                autor
+        ));
 
         Servicos servico5 = new Servicos(
                 "Formatação e Reinstalação de Sistema",
@@ -418,6 +641,15 @@ public class UserInitializer {
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico5);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico5.getDescServico(),
+                "NENHUM",
+                autor
+        ));
 
         Servicos servico6 = new Servicos(
                 "Troca de Alto-Falante / Auricular",
@@ -425,6 +657,15 @@ public class UserInitializer {
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico6);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico6.getDescServico(),
+                "NENHUM",
+                autor
+        ));
 
         Servicos servico7 = new Servicos(
                 "Substituição de Câmera Traseira",
@@ -432,6 +673,15 @@ public class UserInitializer {
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico7);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico7.getDescServico(),
+                "NENHUM",
+                autor
+        ));
 
         Servicos servico8 = new Servicos(
                 "Aplicação de Película de Vidro / Hidrogel",
@@ -439,6 +689,15 @@ public class UserInitializer {
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico8);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico8.getDescServico(),
+                "NENHUM",
+                autor
+        ));
 
         Servicos servico9 = new Servicos(
                 "Backup e Transferência de Dados",
@@ -446,6 +705,15 @@ public class UserInitializer {
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico9);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico9.getDescServico(),
+                "NENHUM",
+                autor
+        ));
 
         Servicos servico10 = new Servicos(
                 "Diagnóstico Técnico / Orçamento Avançado",
@@ -453,16 +721,37 @@ public class UserInitializer {
                 ServicosStatus.ATIVO
         );
         servicosRepository.save(servico10);
-
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.SERVICO,
+                autor.getUserId(),
+                null,
+                servico10.getDescServico(),
+                "NENHUM",
+                autor
+        ));
     }
 
-    private void cadastroEquipamento(EquipamentoRepository equipamentoRepository) {
+    private void cadastroEquipamento(
+            EquipamentoRepository equipamentoRepository,
+            MovimentacaoRepository movimentacaoRepository,
+            Usuario autor
+    ) {
         Equipamento equipamento1 = new Equipamento(
                 "iPhone 13 Pro 128GB",
                 "SN-APL-20260001",
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento1);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento1.getId(),
+                equipamento1.getModelo(),
+                "NENHUM",
+                autor
+        ));
 
         Equipamento equipamento2 = new Equipamento(
                 "Samsung Galaxy S23 256GB",
@@ -470,6 +759,15 @@ public class UserInitializer {
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento2);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento2.getId(),
+                equipamento2.getModelo(),
+                "NENHUM",
+                autor
+        ));
 
         Equipamento equipamento3 = new Equipamento(
                 "Xiaomi Redmi Note 12",
@@ -477,6 +775,15 @@ public class UserInitializer {
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento3);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento3.getId(),
+                equipamento3.getModelo(),
+                "NENHUM",
+                autor
+        ));
 
         Equipamento equipamento4 = new Equipamento(
                 "Motorola Moto G84 5G",
@@ -484,6 +791,15 @@ public class UserInitializer {
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento4);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento4.getId(),
+                equipamento4.getModelo(),
+                "NENHUM",
+                autor
+        ));
 
         Equipamento equipamento5 = new Equipamento(
                 "Notebook Dell Inspiron 15",
@@ -491,6 +807,15 @@ public class UserInitializer {
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento5);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento5.getId(),
+                equipamento5.getModelo(),
+                "NENHUM",
+                autor
+        ));
 
         Equipamento equipamento6 = new Equipamento(
                 "Notebook Lenovo IdeaPad 3",
@@ -498,6 +823,15 @@ public class UserInitializer {
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento6);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento6.getId(),
+                equipamento6.getModelo(),
+                "NENHUM",
+                autor
+        ));
 
         Equipamento equipamento7 = new Equipamento(
                 "iPad 9ª Geração 64GB",
@@ -505,6 +839,15 @@ public class UserInitializer {
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento7);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento7.getId(),
+                equipamento7.getModelo(),
+                "NENHUM",
+                autor
+        ));
 
         Equipamento equipamento8 = new Equipamento(
                 "Samsung Galaxy Tab S6 Lite",
@@ -512,6 +855,15 @@ public class UserInitializer {
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento8);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento8.getId(),
+                equipamento8.getModelo(),
+                "NENHUM",
+                autor
+        ));
 
         Equipamento equipamento9 = new Equipamento(
                 "PlayStation 5 Standard",
@@ -519,6 +871,15 @@ public class UserInitializer {
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento9);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento9.getId(),
+                equipamento9.getModelo(),
+                "NENHUM",
+                autor
+        ));
 
         Equipamento equipamento10 = new Equipamento(
                 "MacBook Air M1 256GB",
@@ -526,5 +887,14 @@ public class UserInitializer {
                 EquipamentoStatus.ATIVO
         );
         equipamentoRepository.save(equipamento10);
+        movimentacaoRepository.save(new Movimentacao(
+                AcaoMovimentacao.SISTEMA,
+                TipoEntidade.EQUIPAMENTO,
+                null,
+                equipamento10.getId(),
+                equipamento10.getModelo(),
+                "NENHUM",
+                autor
+        ));
     }
 }
