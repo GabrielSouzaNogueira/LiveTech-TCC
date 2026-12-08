@@ -27,7 +27,6 @@ public interface RelatorioProdutoRepository extends JpaRepository<Produto, Long>
         ON pd.prod_id = mv.registro_int_id
        AND mv.acao = 'CRIACAO'
        AND mv.tipo_entidade = 'PRODUTO'
-    WHERE pd.prod_status = 'ATIVO'
     ORDER BY mv.data_hora DESC
     """, nativeQuery = true)
     List<RelatorioEstoqueProduto> buscarRelatorioProdutosAtivos();
