@@ -20,13 +20,17 @@ export class FormaPagamento implements OnInit {
   descricaoDigitado: string = '';
   listarFormaPag: SelectFormPag[] = [];
   carregando: boolean = false;
-  inativando: Set<number> = new Set(); // Alterado para armazenar IDs
+  inativando: Set<number> = new Set();
 
   // --- Controle de Edição Inline na Tabela ancorado em ID ---
   itemEmEdicaoId: number | null = null;
   descricaoOriginal: string = '';
   novaDescricaoEdit: string = '';
   salvandoEdicao: boolean = false;
+
+  // --- Controle do Modal de Confirmação de Inativação ---
+  formaPagParaInativar: SelectFormPag | null = null;
+  modalConfirmacaoInativarAberto: boolean = false;
 
   constructor(
     private authFormaPagamentoService: AuthFormaPagamento,
@@ -60,7 +64,6 @@ export class FormaPagamento implements OnInit {
   iniciarEdicao(item: SelectFormPag): void {
     const usuarioAtual = localStorage.getItem('usuarioLogado') || 'Sistema';
 
-    // Busca o registro atualizado pelo ID no backend antes de abrir o campo
     this.authFormaPagamentoService
       .buscarPorId(item.id, usuarioAtual)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -123,33 +126,45 @@ export class FormaPagamento implements OnInit {
       return;
     }
 
-    const confirmacao = confirm(
-      `Tem certeza que deseja inativar a forma de pagamento "${formaPagamento.descricao}"?`
-    );
+    this.formaPagParaInativar = formaPagamento;
+    this.modalConfirmacaoInativarAberto = true;
+  }
 
-    if (!confirmacao) {
+  fecharModalInativacao(): void {
+    if (this.formaPagParaInativar && this.isInativando(this.formaPagParaInativar)) {
+      return;
+    }
+    this.modalConfirmacaoInativarAberto = false;
+    this.formaPagParaInativar = null;
+  }
+
+  confirmarInativacaoFormaPagamento(): void {
+    if (!this.formaPagParaInativar || this.isInativando(this.formaPagParaInativar)) {
       return;
     }
 
-    this.inativando.add(formaPagamento.id);
+    const alvo = this.formaPagParaInativar;
+    this.inativando.add(alvo.id);
     const usuarioAtual = localStorage.getItem('usuarioLogado') || 'Sistema';
 
     this.authFormaPagamentoService
-      .inativarFormaPagamento(formaPagamento.id, usuarioAtual)
+      .inativarFormaPagamento(alvo.id, usuarioAtual)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (resposta) => {
+          this.inativando.delete(alvo.id);
+          this.modalConfirmacaoInativarAberto = false;
+          this.formaPagParaInativar = null;
           this.authNotificacaoService.sucesso(
-            resposta?.mensagem || `Forma de pagamento "${formaPagamento.descricao}" inativada com sucesso!`
+            resposta?.mensagem || `Forma de pagamento "${alvo.descricao}" inativada com sucesso!`
           );
-          this.inativando.delete(formaPagamento.id);
           this.cdr.detectChanges();
           this.carregarListaFormaPagamento();
         },
         error: (erro: HttpErrorResponse) => {
+          this.inativando.delete(alvo.id);
           const mensagem = this.authNotificacaoService.extrairMensagemErro(erro, 'Não foi possível inativar');
           this.authNotificacaoService.erro(mensagem);
-          this.inativando.delete(formaPagamento.id);
           this.cdr.detectChanges();
         },
       });

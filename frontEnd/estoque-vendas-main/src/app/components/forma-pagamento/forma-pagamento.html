@@ -31,14 +31,11 @@
           </tr>
         </thead>
         <tbody>
-          <!-- ATUALIZADO: trackById -->
           <tr *ngFor="let item of listarFormaPag; trackBy: trackById">
             
             <td class="fw-bold">
-              <!-- VISUALIZAÇÃO NORMAL (Aparece se não estiver a editar) ATUALIZADO -->
               <span *ngIf="itemEmEdicaoId !== item.id">{{ item.descricao }}</span>
               
-              <!-- MODO DE EDIÇÃO (Aparece quando clica em Editar) ATUALIZADO -->
               <div *ngIf="itemEmEdicaoId === item.id" class="edicao-inline">
                 <input type="text" [(ngModel)]="novaDescricaoEdit" class="input-edicao" (keyup.enter)="salvarEdicao(item.id)">
                 <button class="btn-salvar-mini" (click)="salvarEdicao(item.id)" [disabled]="salvandoEdicao" title="Salvar">✔</button>
@@ -53,14 +50,12 @@
             </td>
 
             <td class="celula-acao">
-              <!-- Botão Editar (Some se já estiver em edição) ATUALIZADO -->
               <button *ngIf="item.status === 'ATIVO' && itemEmEdicaoId !== item.id" 
                       class="btn-visualizar" 
                       (click)="iniciarEdicao(item)">
                 Editar
               </button>
 
-              <!-- Botão Inativar / Lixeira (Some se já estiver em edição) ATUALIZADO -->
               <button *ngIf="item.status === 'ATIVO' && itemEmEdicaoId !== item.id" 
                       type="button" 
                       class="btn-acao-rapida btn-perigo" 
@@ -79,6 +74,41 @@
           </tr>
         </tbody>
       </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE CONFIRMAÇÃO DE INATIVAÇÃO -->
+<div class="overlay-modal" *ngIf="modalConfirmacaoInativarAberto && formaPagParaInativar" (click)="fecharModalInativacao()">
+  <div class="modal-confirmacao-conteudo" (click)="$event.stopPropagation()">
+    <div class="modal-confirmacao-icone">
+      <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+
+    <h3>Inativar Forma de Pagamento?</h3>
+    <p>
+      Tem certeza que deseja inativar a forma de pagamento
+      <strong>"{{ formaPagParaInativar.descricao }}"</strong>?
+      Ela deixará de aparecer na finalização de vendas.
+    </p>
+
+    <div class="modal-confirmacao-footer">
+      <button type="button"
+              class="btn-secundario-modal"
+              [disabled]="isInativando(formaPagParaInativar)"
+              (click)="fecharModalInativacao()">
+        Cancelar
+      </button>
+      <button type="button"
+              class="btn-perigo-modal"
+              [disabled]="isInativando(formaPagParaInativar)"
+              (click)="confirmarInativacaoFormaPagamento()">
+        {{ isInativando(formaPagParaInativar) ? 'Inativando...' : 'Sim, inativar' }}
+      </button>
     </div>
   </div>
 </div>
