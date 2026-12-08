@@ -40,8 +40,10 @@ export class AuthOS {
     return this.http.get<OsListDTO[]>(this.apiUrl);
   }
 
-  deletarOS(id: number): Observable<any> {
-    return this.http.delete(`${this.apiUrl}/deletar/${id}`);
+  deletarOS(id: number, usuarioLogado?: string): Observable<any> {
+    const usuario = usuarioLogado || localStorage.getItem('usuarioLogado') || 'Sistema';
+    const headers = new HttpHeaders({ 'X-Usuario-Logado': usuario });
+    return this.http.delete(`${this.apiUrl}/deletar/${id}`, { headers });
   }
 
   listarClientes(): Observable<ClienteResumoDTO[]> {

@@ -20,12 +20,25 @@
        ABA 1: ABRIR / EDITAR OS
        ========================================= -->
   <div class="aba-conteudo" *ngIf="abaAtiva === 'abrir'">
+
+    <!-- BANNER INDICADOR DE EDIÇÃO -->
+    <div class="edit-banner" *ngIf="editandoId">
+      <div>
+        <strong>Modo de Edição — OS #{{ editandoId }}</strong>
+        <span>Altere os dados desejados abaixo e clique em <b>Atualizar OS</b> para salvar.</span>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="cancelarEdicao()">
+        Cancelar Edição
+      </button>
+    </div>
+
     <form class="form-layout" (ngSubmit)="salvarOS()">
       
       <!-- CARD 1: DADOS PRINCIPAIS -->
-      <section class="card form-card">
+      <section class="card form-card" [class.card-editando]="editandoId">
         <div class="card-header">
           <h2>Dados Principais</h2>
+          <span class="badge badge-aberta" *ngIf="editandoId">Editando #{{ editandoId }}</span>
         </div>
         <div class="card-body form-grid">
           
@@ -66,7 +79,7 @@
           
           <div class="input-group">
             <label>Desconto (R$)</label>
-            <input type="number" [(ngModel)]="novaOs.desconto" name="desconto" placeholder="0.00">
+            <input type="number" [(ngModel)]="novaOs.desconto" name="desconto" placeholder="0.00" min="0" step="0.01">
           </div>
 
           <div class="input-group full-width">
@@ -77,60 +90,65 @@
       </section>
 
       <!-- CARD 2: ITENS (PRODUTOS E SERVIÇOS) -->
-      <section class="card form-card">
+      <section class="card form-card" [class.card-editando]="editandoId">
         <div class="card-header">
           <h2>Itens da Ordem de Serviço</h2>
         </div>
-        <div class="card-body grid-2-cols" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
-          
-          <!-- Bloco Produtos -->
-          <div class="bloco-itens">
-            <h3>Produtos/Peças</h3>
-            <div class="search-input-wrapper mb-3">
-              <select [(ngModel)]="produtoSelecionadoId" name="prodId">
-                <option value="0" disabled>Selecione o Produto</option>
-                <option *ngFor="let p of produtosLista" [value]="p.prodId">{{ p.nome }} ({{ p.precoVenda | currency:'BRL' }})</option>
-              </select>
-              <input type="number" [(ngModel)]="produtoQtd" name="prodQtd" min="1" style="max-width: 80px;">
-              <button type="button" class="btn btn-secondary" (click)="adicionarProduto()">➕</button>
-            </div>
-            <ul class="lista-itens-add">
-              <li *ngFor="let item of novaOs.itensProduto; let i = index">
-                <div>
-                  <span class="badge badge-aberta">{{ item.quantidade }}x</span> {{ getNomeProduto(item.produtoId) }}
-                </div>
-                <div class="item-actions">
-                  <span class="text-muted">{{ getPrecoProduto(item.produtoId) * item.quantidade | currency:'BRL' }}</span>
-                  <button type="button" class="btn-close" (click)="novaOs.itensProduto.splice(i, 1)">×</button>
-                </div>
-              </li>
-            </ul>
+        <div class="card-body">
+          <div class="edit-hint" *ngIf="editandoId && novaOs.itensServico.length === 0">
+            Confirme ou adicione abaixo os serviços (e produtos, se houver) que farão parte da atualização desta OS.
           </div>
 
-          <!-- Bloco Serviços -->
-          <div class="bloco-itens">
-            <h3>Serviços</h3>
-            <div class="search-input-wrapper mb-3">
-              <select [(ngModel)]="servicoSelecionadoId" name="servId">
-                <option value="0" disabled>Selecione o Serviço</option>
-                <option *ngFor="let s of servicosLista" [value]="s.servicosId">
-                  {{ s.descServico }} ({{ s.precoServico | currency:'BRL' }})
-                </option>
-              </select>
-              <input type="number" [(ngModel)]="servicoQtd" name="servQtd" min="1" style="max-width: 80px;">
-              <button type="button" class="btn btn-secondary" (click)="adicionarServico()">➕</button>
+          <div class="grid-2-cols" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+            <!-- Bloco Produtos -->
+            <div class="bloco-itens">
+              <h3>Produtos/Peças</h3>
+              <div class="search-input-wrapper mb-3">
+                <select [(ngModel)]="produtoSelecionadoId" name="prodId">
+                  <option value="0" disabled>Selecione o Produto</option>
+                  <option *ngFor="let p of produtosLista" [value]="p.prodId">{{ p.nome }} ({{ p.precoVenda | currency:'BRL' }})</option>
+                </select>
+                <input type="number" [(ngModel)]="produtoQtd" name="prodQtd" min="1" style="max-width: 80px;">
+                <button type="button" class="btn btn-secondary" (click)="adicionarProduto()">➕</button>
+              </div>
+              <ul class="lista-itens-add">
+                <li *ngFor="let item of novaOs.itensProduto; let i = index">
+                  <div>
+                    <span class="badge badge-aberta">{{ item.quantidade }}x</span> {{ getNomeProduto(item.produtoId) }}
+                  </div>
+                  <div class="item-actions">
+                    <span class="text-muted">{{ getPrecoProduto(item.produtoId) * item.quantidade | currency:'BRL' }}</span>
+                    <button type="button" class="btn-close" (click)="novaOs.itensProduto.splice(i, 1)">×</button>
+                  </div>
+                </li>
+              </ul>
             </div>
-            <ul class="lista-itens-add">
-              <li *ngFor="let item of novaOs.itensServico; let i = index">
-                <div>
-                  <span class="badge badge-aberta">{{ item.quantidade }}x</span> {{ getNomeServico(item.servicoId) }}
-                </div>
-                <div class="item-actions">
-                  <span class="text-muted">{{ getValorServico(item.servicoId) * item.quantidade | currency:'BRL' }}</span>
-                  <button type="button" class="btn-close" (click)="novaOs.itensServico.splice(i, 1)">×</button>
-                </div>
-              </li>
-            </ul>
+
+            <!-- Bloco Serviços -->
+            <div class="bloco-itens">
+              <h3>Serviços *</h3>
+              <div class="search-input-wrapper mb-3">
+                <select [(ngModel)]="servicoSelecionadoId" name="servId">
+                  <option value="0" disabled>Selecione o Serviço</option>
+                  <option *ngFor="let s of servicosLista" [value]="s.servicosId">
+                    {{ s.descServico }} ({{ s.precoServico | currency:'BRL' }})
+                  </option>
+                </select>
+                <input type="number" [(ngModel)]="servicoQtd" name="servQtd" min="1" style="max-width: 80px;">
+                <button type="button" class="btn btn-secondary" (click)="adicionarServico()">➕</button>
+              </div>
+              <ul class="lista-itens-add">
+                <li *ngFor="let item of novaOs.itensServico; let i = index">
+                  <div>
+                    <span class="badge badge-aberta">{{ item.quantidade }}x</span> {{ getNomeServico(item.servicoId) }}
+                  </div>
+                  <div class="item-actions">
+                    <span class="text-muted">{{ getValorServico(item.servicoId) * item.quantidade | currency:'BRL' }}</span>
+                    <button type="button" class="btn-close" (click)="novaOs.itensServico.splice(i, 1)">×</button>
+                  </div>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>
@@ -155,8 +173,10 @@
 
       <!-- BOTÕES DE AÇÃO DO FORMULÁRIO -->
       <div class="form-actions-footer">
-        <button type="button" class="btn btn-secondary" *ngIf="editandoId" (click)="cancelarEdicao()">❌ Cancelar</button>
-        <button type="submit" class="btn btn-primary">💾 {{ editandoId ? 'Atualizar OS' : 'Salvar OS' }}</button>
+        <button type="button" class="btn btn-secondary" *ngIf="editandoId" [disabled]="salvando" (click)="cancelarEdicao()">❌ Cancelar Edição</button>
+        <button type="submit" class="btn btn-primary" [disabled]="salvando">
+          💾 {{ salvando ? 'Salvando...' : (editandoId ? 'Atualizar OS' : 'Salvar OS') }}
+        </button>
       </div>
     </form>
   </div>
@@ -198,10 +218,10 @@
                 }">{{ os.status }}</span>
               </td>
               <td class="td-actions">
-                <button class="btn-icon check" *ngIf="os.status === 'ABERTA'" (click)="finalizarOS(os.id)" title="Finalizar">✅</button>
+                <button class="btn-icon check" *ngIf="os.status === 'ABERTA'" (click)="abrirModalFinalizacao(os)" title="Finalizar">✅</button>
                 <button class="btn-icon edit" *ngIf="os.status === 'ABERTA'" (click)="editarOS(os)" title="Editar">✏️</button>
                 <button class="btn-icon print" (click)="imprimirOS(os)" title="Imprimir">🖨️</button>
-                <button class="btn-icon delete" *ngIf="os.status !== 'FINALIZADA'" (click)="excluirOS(os.id)" title="Excluir">🗑️</button>
+                <button class="btn-icon delete" *ngIf="os.status !== 'FINALIZADA'" (click)="abrirModalExclusao(os)" title="Excluir">🗑️</button>
               </td>
             </tr>
             <tr *ngIf="listaOS.length === 0">
@@ -218,8 +238,8 @@
   <!-- =========================================
        MODAL: BUSCA DE EQUIPAMENTOS
        ========================================= -->
-  <div class="modal-overlay" *ngIf="mostrarModalEquipamento">
-    <div class="modal-content">
+  <div class="modal-overlay" *ngIf="mostrarModalEquipamento" (click)="fecharModalEquipamento()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
       <div class="modal-header">
         <h2>Selecionar Equipamento</h2>
         <button class="btn-close" (click)="fecharModalEquipamento()">×</button>
@@ -264,4 +284,83 @@
       </div>
     </div>
   </div>
+
+  <!-- =========================================
+       MODAL: CONFIRMAÇÃO DE FINALIZAÇÃO DE OS
+       ========================================= -->
+  <div class="modal-overlay" *ngIf="mostrarModalFinalizacao && osParaFinalizar" (click)="fecharModalFinalizacao()">
+    <div class="modal-confirmacao-card" (click)="$event.stopPropagation()">
+      <div class="modal-confirmacao-icone sucesso">
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+          <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+      </div>
+
+      <h3>Finalizar Ordem de Serviço #{{ osParaFinalizar.id }}?</h3>
+      <p>
+        Confirma a conclusão da OS de <strong>{{ osParaFinalizar.nomeCliente }}</strong>
+        <span *ngIf="osParaFinalizar.equipamentoModelo"> ({{ osParaFinalizar.equipamentoModelo }})</span>
+        no valor total de <strong>{{ osParaFinalizar.valorTotalGeral | currency:'BRL' }}</strong>?
+        Esta ação dará baixa no estoque dos produtos utilizados e não poderá ser desfeita.
+      </p>
+
+      <div class="modal-confirmacao-acoes">
+        <button type="button"
+                class="btn btn-secondary"
+                [disabled]="finalizandoOs"
+                (click)="fecharModalFinalizacao()">
+          Não, voltar
+        </button>
+        <button type="button"
+                class="btn btn-success"
+                [disabled]="finalizandoOs"
+                (click)="confirmarFinalizacaoOS()">
+          {{ finalizandoOs ? 'Finalizando...' : 'Sim, finalizar OS' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       MODAL: CONFIRMAÇÃO DE EXCLUSÃO DE OS
+       ========================================= -->
+  <div class="modal-overlay" *ngIf="mostrarModalExclusao && osParaExcluir" (click)="fecharModalExclusao()">
+    <div class="modal-confirmacao-card" (click)="$event.stopPropagation()">
+      <div class="modal-confirmacao-icone">
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          <line x1="10" y1="11" x2="10" y2="17"/>
+          <line x1="14" y1="11" x2="14" y2="17"/>
+        </svg>
+      </div>
+
+      <h3>Excluir Ordem de Serviço #{{ osParaExcluir.id }}?</h3>
+      <p>
+        Você está prestes a excluir permanentemente a OS de
+        <strong>{{ osParaExcluir.nomeCliente }}</strong>
+        <span *ngIf="osParaExcluir.equipamentoModelo"> ({{ osParaExcluir.equipamentoModelo }})</span>.
+        Esta ação não poderá ser desfeita.
+      </p>
+
+      <div class="modal-confirmacao-acoes">
+        <button type="button"
+                class="btn btn-secondary"
+                [disabled]="excluindoOs"
+                (click)="fecharModalExclusao()">
+          Não, manter OS
+        </button>
+        <button type="button"
+                class="btn btn-danger"
+                [disabled]="excluindoOs"
+                (click)="confirmarExclusaoOS()">
+          {{ excluindoOs ? 'Excluindo...' : 'Sim, excluir OS' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
 </div>

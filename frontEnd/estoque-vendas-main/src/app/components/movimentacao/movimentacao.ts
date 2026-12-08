@@ -84,6 +84,7 @@ export class Movimentacao implements OnInit {
       EQUIPAMENTO: 'Equipamento',
       OS: 'Ordem de Serviço',
       PEDIDO: 'Pedido',
+      SISTEMA: 'Sistema',
     };
     return mapa[tipo] || tipo;
   }
@@ -166,6 +167,10 @@ export class Movimentacao implements OnInit {
             .acao-criacao { background: #dcfce7; color: #15803d; }
             .acao-atualizacao { background: #fef3c7; color: #b45309; }
             .acao-exclusao { background: #fee2e2; color: #b91c1c; }
+            .acao-finalizacao { background: #dbeafe; color: #1e40af; }
+            .acao-devolucao { background: #f3e8ff; color: #6b21a8; }
+            .acao-cancelamento { background: #ffedd5; color: #9a3412; }
+            .acao-sistema { background: #e0e7ff; color: #3730a3; }
 
             .footer { margin-top: 24px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 10px; }
 

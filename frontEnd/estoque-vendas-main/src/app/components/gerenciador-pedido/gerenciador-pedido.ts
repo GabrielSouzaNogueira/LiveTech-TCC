@@ -2,10 +2,11 @@ import { ChangeDetectorRef, Component, EventEmitter, OnInit, Output } from '@ang
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { AuthPedido } from '../../services/auth-pedido'; // Tiramos o PedidoStatus daqui
+import { AuthPedido } from '../../services/auth-pedido';
 import { AuthNotificacaoService } from '../../services/auth-notificacao';
-import { PedidoDetalheDTO, PedidoListDTO, PedidoStatus } from '../../models/pedido-dto'; // E colocamos ele aqui
+import { PedidoDetalheDTO, PedidoListDTO, PedidoStatus } from '../../models/pedido-dto';
 import { FinalizarPedido } from '../finalizar-pedido/finalizar-pedido';
+
 @Component({
   selector: 'app-gerenciador-pedido',
   templateUrl: './gerenciador-pedido.html',
@@ -26,6 +27,10 @@ export class GerenciadorPedido implements OnInit {
   // --- Controle do Modal de Detalhes ---
   pedidoEmDetalhe: PedidoDetalheDTO | null = null;
   modalDetalhesAberto: boolean = false;
+
+  // --- Controle do Modal de Confirmação de Cancelamento ---
+  modalConfirmacaoCancelamentoAberto: boolean = false;
+  processandoCancelamento: boolean = false;
 
   // --- Controle da Finalização ---
   pedidoSelecionadoParaFinalizar: number | null = null;
@@ -110,12 +115,10 @@ export class GerenciadorPedido implements OnInit {
       const dataAtual = new Date().toLocaleDateString('pt-BR');
       
       const dataPedido = pedido.dataVenda ? new Date(pedido.dataVenda).toLocaleDateString('pt-BR') : dataAtual;
-      // Ajustado para ler o objeto cliente (nome + sobrenome)
       const nomeCliente = pedido.cliente ? `${pedido.cliente.nome} ${pedido.cliente.sobrenome}` : 'Consumidor Final';
       const valorTotal = pedido.valorTotal ? pedido.valorTotal.toFixed(2).replace('.', ',') : '0,00';
       const desconto = pedido.desconto ? pedido.desconto.toFixed(2).replace('.', ',') : '0,00';
 
-      // Ajustado para ler 'itensVenda' e os atributos corretos do 'ItemPedidoDetalheDTO'
       let itensHtml = '';
       if (pedido.itensVenda && pedido.itensVenda.length > 0) {
         itensHtml = `
@@ -246,20 +249,34 @@ export class GerenciadorPedido implements OnInit {
 
   acaoCancelar(): void {
     if (!this.pedidoEmDetalhe) return;
-    
-    const confirmacao = confirm(`Tem certeza que deseja cancelar o pedido #${this.pedidoEmDetalhe.id}?`);
-    if (!confirmacao) return;
+    this.modalConfirmacaoCancelamentoAberto = true;
+  }
 
+  fecharModalConfirmacaoCancelamento(): void {
+    if (this.processandoCancelamento) return;
+    this.modalConfirmacaoCancelamentoAberto = false;
+  }
+
+  confirmarCancelamento(): void {
+    if (!this.pedidoEmDetalhe || this.processandoCancelamento) return;
+
+    this.processandoCancelamento = true;
     const usuarioAtual = localStorage.getItem('usuarioLogado') || 'Sistema';
+
     this.authPedidoService.cancelarPedido(this.pedidoEmDetalhe.id, usuarioAtual).subscribe({
       next: (mensagemTexto: any) => {
+        this.processandoCancelamento = false;
+        this.modalConfirmacaoCancelamentoAberto = false;
         this.authNotificacaoService.sucesso(mensagemTexto || 'Pedido cancelado com sucesso!');
         this.fecharDetalhes();
         this.carregarListaPedidos();
+        this.cdr.detectChanges();
       },
       error: (erro: HttpErrorResponse) => {
+        this.processandoCancelamento = false;
         const mensagem = this.authNotificacaoService.extrairMensagemErro(erro, 'Não foi possível cancelar o pedido.');
         this.authNotificacaoService.erro(mensagem);
+        this.cdr.detectChanges();
       }
     });
   }

@@ -1,8 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { AuthOS } from '../../services/auth-os';
+import { AuthNotificacaoService } from '../../services/auth-notificacao';
 import { 
   OsRequestDTO, OsListDTO, 
   ClienteResumoDTO, ProdutoResumoDTO, ServicoResumoDTO, EquipamentoResumoDTO 
@@ -17,7 +19,6 @@ import {
 })
 export class OsComponent implements OnInit {
   abaAtiva: 'abrir' | 'gestao' = 'abrir';
-  usuarioLogado: string = localStorage.getItem('usuarioLogado') || '';
   
   clientesLista: ClienteResumoDTO[] = [];
   produtosLista: ProdutoResumoDTO[] = [];
@@ -30,11 +31,22 @@ export class OsComponent implements OnInit {
   equipamentosPesquisa: EquipamentoResumoDTO[] = [];
   equipamentoSelecionadoNome: string = '';
 
+  // Variáveis do Modal de Confirmação de Finalização
+  mostrarModalFinalizacao: boolean = false;
+  osParaFinalizar: OsListDTO | null = null;
+  finalizandoOs: boolean = false;
+
+  // Variáveis do Modal de Confirmação de Exclusão
+  mostrarModalExclusao: boolean = false;
+  osParaExcluir: OsListDTO | null = null;
+  excluindoOs: boolean = false;
+
   // Variáveis do Autocomplete de Cliente
   termoBuscaCliente: string = '';
   mostrarDropdownClientes: boolean = false;
 
   editandoId: number | null = null;
+  salvando: boolean = false;
   novaOs: OsRequestDTO = this.resetarFormulario();
 
   produtoSelecionadoId: number = 0;
@@ -42,7 +54,15 @@ export class OsComponent implements OnInit {
   servicoSelecionadoId: number = 0;
   servicoQtd: number = 1;
 
-  constructor(private osService: AuthOS) {}
+  constructor(
+    private osService: AuthOS,
+    private authNotificacaoService: AuthNotificacaoService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  get usuarioLogado(): string {
+    return localStorage.getItem('usuarioLogado') || 'Sistema';
+  }
 
   ngOnInit(): void {
     this.carregarOS();
@@ -50,14 +70,25 @@ export class OsComponent implements OnInit {
   }
 
   carregarDadosParaFormulario() {
-    this.osService.listarClientes().subscribe(res => this.clientesLista = res);
-    this.osService.listarProdutos().subscribe(res => this.produtosLista = res);
-    this.osService.listarServicos().subscribe(res => this.servicosLista = res);
+    this.osService.listarClientes().subscribe(res => {
+      this.clientesLista = res;
+      this.cdr.detectChanges();
+    });
+    this.osService.listarProdutos().subscribe(res => {
+      this.produtosLista = res;
+      this.cdr.detectChanges();
+    });
+    this.osService.listarServicos().subscribe(res => {
+      this.servicosLista = res;
+      this.cdr.detectChanges();
+    });
   }
 
   mudarAba(aba: 'abrir' | 'gestao') {
     this.abaAtiva = aba;
-    if (aba === 'gestao') this.carregarOS();
+    if (aba === 'gestao') {
+      this.carregarOS();
+    }
   }
 
   resetarFormulario(): OsRequestDTO {
@@ -65,9 +96,18 @@ export class OsComponent implements OnInit {
     this.equipamentoSelecionadoNome = '';
     this.termoBuscaCliente = '';
     this.mostrarDropdownClientes = false;
+    this.produtoSelecionadoId = 0;
+    this.produtoQtd = 1;
+    this.servicoSelecionadoId = 0;
+    this.servicoQtd = 1;
     return {
-      clienteId: 0, equipamentoId: 0, defeitoRelatado: '', desconto: 0,
-      dataPrevisao: '', itensProduto: [], itensServico: []
+      clienteId: 0,
+      equipamentoId: 0,
+      defeitoRelatado: '',
+      desconto: 0,
+      dataPrevisao: '',
+      itensProduto: [],
+      itensServico: []
     };
   }
 
@@ -85,6 +125,7 @@ export class OsComponent implements OnInit {
   buscarEquipamentoModal() {
     this.osService.pesquisarEquipamentosModal(this.termoBuscaEquipamento).subscribe(res => {
       this.equipamentosPesquisa = res;
+      this.cdr.detectChanges();
     });
   }
 
@@ -115,7 +156,9 @@ export class OsComponent implements OnInit {
   }
 
   fecharDropdownClientes() {
-    this.mostrarDropdownClientes = false;
+    setTimeout(() => {
+      this.mostrarDropdownClientes = false;
+    }, 150);
   }
 
   cancelarEdicao() {
@@ -125,15 +168,33 @@ export class OsComponent implements OnInit {
 
   adicionarProduto() {
     if (this.produtoSelecionadoId > 0 && this.produtoQtd > 0) {
-      this.novaOs.itensProduto.push({ produtoId: Number(this.produtoSelecionadoId), quantidade: this.produtoQtd });
-      this.produtoSelecionadoId = 0; this.produtoQtd = 1;
+      const prodId = Number(this.produtoSelecionadoId);
+      const existente = this.novaOs.itensProduto.find(i => i.produtoId === prodId);
+
+      if (existente) {
+        existente.quantidade += this.produtoQtd;
+      } else {
+        this.novaOs.itensProduto.push({ produtoId: prodId, quantidade: this.produtoQtd });
+      }
+
+      this.produtoSelecionadoId = 0;
+      this.produtoQtd = 1;
     }
   }
 
   adicionarServico() {
     if (this.servicoSelecionadoId > 0 && this.servicoQtd > 0) {
-      this.novaOs.itensServico.push({ servicoId: Number(this.servicoSelecionadoId), quantidade: this.servicoQtd });
-      this.servicoSelecionadoId = 0; this.servicoQtd = 1;
+      const servId = Number(this.servicoSelecionadoId);
+      const existente = this.novaOs.itensServico.find(i => i.servicoId === servId);
+
+      if (existente) {
+        existente.quantidade += this.servicoQtd;
+      } else {
+        this.novaOs.itensServico.push({ servicoId: servId, quantidade: this.servicoQtd });
+      }
+
+      this.servicoSelecionadoId = 0;
+      this.servicoQtd = 1;
     }
   }
 
@@ -142,97 +203,204 @@ export class OsComponent implements OnInit {
   }
 
   getNomeServico(id: number): string { 
-    return this.servicosLista.find(s => s.servicosId === id)?.descServico || `Serviço #${id}`; 
+    return this.servicosLista.find(s => s.servicosId === id || (s as any).id === id)?.descServico || `Serviço #${id}`; 
   }
 
   salvarOS() {
+    if (this.salvando) return;
+
     // 1. TRAVA DE ESQUECIMENTO: Verifica se tem algo no select que não foi adicionado
     if (this.produtoSelecionadoId > 0) {
-      alert("Você selecionou um Produto, mas esqueceu de clicar no botão ➕ para adicionar à lista!");
+      this.authNotificacaoService.erro('Você selecionou um Produto, mas esqueceu de clicar no botão ➕ para adicionar à lista!');
       return;
     }
     if (this.servicoSelecionadoId > 0) {
-      alert("Você selecionou um Serviço, mas esqueceu de clicar no botão ➕ para adicionar à lista!");
+      this.authNotificacaoService.erro('Você selecionou um Serviço, mas esqueceu de clicar no botão ➕ para adicionar à lista!');
       return;
     }
 
     // 2. Validação dos campos principais obrigatórios
-    if(!this.novaOs.clienteId || !this.novaOs.equipamentoId || !this.novaOs.dataPrevisao) {
-        alert("Preencha os campos obrigatórios (Cliente, Equipamento e Previsão).");
-        return;
+    if (!this.novaOs.clienteId || !this.novaOs.equipamentoId || !this.novaOs.dataPrevisao) {
+      this.authNotificacaoService.erro('Preencha os campos obrigatórios (Cliente, Equipamento e Previsão).');
+      return;
     }
 
     // 3. REGRA DE NEGÓCIO: O Serviço é OBRIGATÓRIO (Produto é opcional)
     if (this.novaOs.itensServico.length === 0) {
-        alert("É obrigatório adicionar pelo menos um Serviço para salvar a Ordem de Serviço.");
-        return;
+      this.authNotificacaoService.erro('É obrigatório adicionar pelo menos um Serviço para salvar a Ordem de Serviço.');
+      return;
     }
 
-    // Prepara o payload para envio
+    this.salvando = true;
+
     const payload = { 
       ...this.novaOs, 
-      dataPrevisao: this.novaOs.dataPrevisao.includes('T') ? this.novaOs.dataPrevisao : this.novaOs.dataPrevisao + "T00:00:00" 
+      dataPrevisao: this.novaOs.dataPrevisao.includes('T') ? this.novaOs.dataPrevisao : this.novaOs.dataPrevisao + 'T00:00:00' 
     };
 
-    // Dispara para o Back-End
     if (this.editandoId) {
       this.osService.atualizarOS(this.editandoId, payload, this.usuarioLogado).subscribe({
-        next: () => { alert('OS atualizada com sucesso!'); this.cancelarEdicao(); },
-        error: () => alert('Erro ao atualizar OS.')
+        next: (res) => {
+          this.salvando = false;
+          this.authNotificacaoService.sucesso(res?.mensagem || `OS #${this.editandoId} atualizada com sucesso!`);
+          this.cancelarEdicao();
+          this.cdr.detectChanges();
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.salvando = false;
+          const msg = this.authNotificacaoService.extrairMensagemErro(erro, 'Erro ao atualizar a Ordem de Serviço.');
+          this.authNotificacaoService.erro(msg);
+          this.cdr.detectChanges();
+        }
       });
     } else {
       this.osService.criarOS(payload, this.usuarioLogado).subscribe({
-        next: () => { alert('OS criada com sucesso!'); this.cancelarEdicao(); },
-        error: () => alert('Erro ao criar OS.')
+        next: () => {
+          this.salvando = false;
+          this.authNotificacaoService.sucesso('Ordem de Serviço criada com sucesso!');
+          this.cancelarEdicao();
+          this.cdr.detectChanges();
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.salvando = false;
+          const msg = this.authNotificacaoService.extrairMensagemErro(erro, 'Erro ao criar a Ordem de Serviço.');
+          this.authNotificacaoService.erro(msg);
+          this.cdr.detectChanges();
+        }
       });
     }
   }
 
   carregarOS() {
-    this.osService.listarTodas().subscribe(res => this.listaOS = res);
+    this.osService.listarTodas().subscribe({
+      next: (res) => {
+        this.listaOS = res;
+        this.cdr.detectChanges();
+      },
+      error: (erro) => console.error('Erro ao carregar OS:', erro)
+    });
   }
 
+  // --- FUNÇÃO DE ATUALIZAR (CARREGAR DADOS PARA EDIÇÃO) ---
   editarOS(os: OsListDTO) {
     if (os.status === 'FINALIZADA' || os.status === 'CANCELADA') {
-      alert('Não é possível editar uma OS Finalizada ou Cancelada.');
+      this.authNotificacaoService.erro('Não é possível editar uma OS Finalizada ou Cancelada.');
       return;
     }
+
     this.editandoId = os.id;
-    const cliente = this.clientesLista.find(c => c.nome + ' ' + c.sobrenome === os.nomeCliente || c.nome === os.nomeCliente);
+    const nomeOsNormalizado = (os.nomeCliente || '').trim().toLowerCase();
+    const cliente = this.clientesLista.find(c => {
+      const nomeCompleto = `${c.nome} ${c.sobrenome || ''}`.trim().toLowerCase();
+      return nomeCompleto === nomeOsNormalizado || c.nome.trim().toLowerCase() === nomeOsNormalizado;
+    });
     
     this.termoBuscaCliente = cliente ? `${cliente.nome} ${cliente.sobrenome || ''}`.trim() : os.nomeCliente;
     this.equipamentoSelecionadoNome = `${os.equipamentoModelo} (SN: ${os.equipamentoNumeroSerie})`;
     
+    const osCompleta = os as any;
     this.novaOs = {
       clienteId: cliente ? cliente.id : 0,
       equipamentoId: os.equipamentoId,
       defeitoRelatado: os.observacoes || '',
-      desconto: 0, 
+      desconto: osCompleta.desconto || 0,
       dataPrevisao: os.dataPrevisao ? os.dataPrevisao.substring(0, 10) : '',
-      itensProduto: [], itensServico: []  
+      itensProduto: Array.isArray(osCompleta.itensProduto) ? [...osCompleta.itensProduto] : [],
+      itensServico: Array.isArray(osCompleta.itensServico) ? [...osCompleta.itensServico] : []
     };
+
     this.mudarAba('abrir');
   }
 
-  finalizarOS(id: number) {
-    if(confirm('Deseja realmente finalizar esta OS? Esta ação é irreversível.')) {
-      this.osService.finalizarOS(id, this.usuarioLogado).subscribe({
-        next: () => {
-          alert('OS Finalizada com sucesso!');
-          this.carregarOS();
-        },
-        error: () => alert('Erro ao finalizar a OS.')
-      });
+  // --- FUNÇÃO DE FINALIZAR (ABERTURA E CONFIRMAÇÃO DO MODAL) ---
+  abrirModalFinalizacao(os: OsListDTO) {
+    if (os.status !== 'ABERTA') {
+      this.authNotificacaoService.erro('Apenas Ordens de Serviço com status ABERTA podem ser finalizadas.');
+      return;
     }
+    this.osParaFinalizar = os;
+    this.mostrarModalFinalizacao = true;
   }
 
-  excluirOS(id: number) {
-    if(confirm('Deseja realmente excluir esta OS?')) {
-      this.osService.deletarOS(id).subscribe({
-        next: () => this.carregarOS(),
-        error: () => alert('Erro ao excluir a OS.')
-      });
+  fecharModalFinalizacao() {
+    if (this.finalizandoOs) return;
+    this.mostrarModalFinalizacao = false;
+    this.osParaFinalizar = null;
+  }
+
+  confirmarFinalizacaoOS() {
+    if (!this.osParaFinalizar || this.finalizandoOs) return;
+
+    this.finalizandoOs = true;
+    const idFinalizado = this.osParaFinalizar.id;
+
+    this.osService.finalizarOS(idFinalizado, this.usuarioLogado).subscribe({
+      next: (res) => {
+        this.finalizandoOs = false;
+        this.mostrarModalFinalizacao = false;
+        this.osParaFinalizar = null;
+
+        if (this.editandoId === idFinalizado) {
+          this.novaOs = this.resetarFormulario();
+        }
+
+        this.authNotificacaoService.sucesso(res?.mensagem || `Ordem de Serviço #${idFinalizado} finalizada com sucesso!`);
+        this.carregarOS();
+        this.carregarDadosParaFormulario();
+        this.cdr.detectChanges();
+      },
+      error: (erro: HttpErrorResponse) => {
+        this.finalizandoOs = false;
+        const msg = this.authNotificacaoService.extrairMensagemErro(erro, 'Erro ao finalizar a Ordem de Serviço.');
+        this.authNotificacaoService.erro(msg);
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  // --- FUNÇÃO DE EXCLUIR (ABERTURA E CONFIRMAÇÃO DO MODAL) ---
+  abrirModalExclusao(os: OsListDTO) {
+    if (os.status === 'FINALIZADA') {
+      this.authNotificacaoService.erro('Não é possível excluir uma OS já finalizada.');
+      return;
     }
+    this.osParaExcluir = os;
+    this.mostrarModalExclusao = true;
+  }
+
+  fecharModalExclusao() {
+    if (this.excluindoOs) return;
+    this.mostrarModalExclusao = false;
+    this.osParaExcluir = null;
+  }
+
+  confirmarExclusaoOS() {
+    if (!this.osParaExcluir || this.excluindoOs) return;
+
+    this.excluindoOs = true;
+    const idExcluido = this.osParaExcluir.id;
+
+    this.osService.deletarOS(idExcluido, this.usuarioLogado).subscribe({
+      next: () => {
+        this.excluindoOs = false;
+        this.mostrarModalExclusao = false;
+        this.osParaExcluir = null;
+
+        if (this.editandoId === idExcluido) {
+          this.novaOs = this.resetarFormulario();
+        }
+
+        this.authNotificacaoService.sucesso(`Ordem de Serviço #${idExcluido} excluída com sucesso!`);
+        this.carregarOS();
+        this.cdr.detectChanges();
+      },
+      error: (erro: HttpErrorResponse) => {
+        this.excluindoOs = false;
+        const msg = this.authNotificacaoService.extrairMensagemErro(erro, 'Erro ao excluir a Ordem de Serviço.');
+        this.authNotificacaoService.erro(msg);
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   imprimirOS(os: OsListDTO) {
@@ -320,7 +488,7 @@ export class OsComponent implements OnInit {
         janela.print();
       }, 250);
     } else {
-      alert("A impressão foi bloqueada pelo navegador. Permita os pop-ups para este site.");
+      this.authNotificacaoService.erro('A impressão foi bloqueada pelo navegador. Permita os pop-ups para este site.');
     }
   }
 

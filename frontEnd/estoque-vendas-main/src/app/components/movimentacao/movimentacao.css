@@ -186,6 +186,31 @@
   color: #991b1b;
 }
 
+.badge-finalizacao {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.badge-devolucao {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.badge-cancelamento {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.badge-sistema {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.badge-padrao {
+  background: #f1f5f9;
+  color: #475569;
+}
+
 .cargo-badge {
   background: #f1f5f9;
   color: #334155;
