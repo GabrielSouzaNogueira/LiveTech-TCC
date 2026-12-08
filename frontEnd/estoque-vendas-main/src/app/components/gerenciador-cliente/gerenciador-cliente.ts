@@ -21,10 +21,15 @@ export class GerenciadorCliente implements OnInit {
   termoBusca: string = '';
   carregandoLista: boolean = false;
 
-  // Controle do Modal
+  // Controle do Modal de Edição
   clienteEmEdicao: ClienteSelectDTO | null = null;
   modalAberto: boolean = false;
   salvando: boolean = false;
+
+  // Controle do Modal de Confirmação de Inativação
+  clienteParaInativar: ClienteSelectDTO | null = null;
+  modalConfirmacaoInativarAberto: boolean = false;
+  inativandoCliente: boolean = false;
 
   constructor(
     private AuthGerenciadorClienteService: AuthGerenciadorCliente,
@@ -48,6 +53,7 @@ export class GerenciadorCliente implements OnInit {
       error: (erro) => {
         console.error('Erro ao buscar clientes', erro);
         this.carregandoLista = false;
+        this.cdr.detectChanges();
       }
     });
   }
@@ -72,24 +78,42 @@ export class GerenciadorCliente implements OnInit {
   }
 
   fecharModal(): void {
+    if (this.salvando) return;
     this.modalAberto = false;
     this.clienteEmEdicao = null;
   }
 
   inativarCliente(cliente: ClienteSelectDTO, event: Event): void {
     event.stopPropagation();
-    const confirmacao = confirm(`Tem certeza que deseja inativar o cliente ${cliente.nome}?`);
-    if (!confirmacao) return;
+    this.clienteParaInativar = cliente;
+    this.modalConfirmacaoInativarAberto = true;
+  }
+
+  fecharModalInativacao(): void {
+    if (this.inativandoCliente) return;
+    this.modalConfirmacaoInativarAberto = false;
+    this.clienteParaInativar = null;
+  }
+
+  confirmarInativacaoCliente(): void {
+    if (!this.clienteParaInativar || this.inativandoCliente) return;
+    this.inativandoCliente = true;
 
     const usuarioAtual = localStorage.getItem('usuarioLogado') || 'Sistema';
-    this.AuthGerenciadorClienteService.inativarCliente(cliente.id, usuarioAtual).subscribe({
+    this.AuthGerenciadorClienteService.inativarCliente(this.clienteParaInativar.id, usuarioAtual).subscribe({
       next: (resposta) => {
-        this.AuthNotificacaoService.sucesso(resposta?.mensagem || `Cliente inativado com sucesso!`);
-        setTimeout(() => this.carregarListaClientes(), 300);
+        this.inativandoCliente = false;
+        this.modalConfirmacaoInativarAberto = false;
+        this.clienteParaInativar = null;
+        this.AuthNotificacaoService.sucesso(resposta?.mensagem || 'Cliente inativado com sucesso!');
+        this.carregarListaClientes();
+        this.cdr.detectChanges();
       },
       error: (erro: HttpErrorResponse) => {
+        this.inativandoCliente = false;
         const mensagem = this.AuthNotificacaoService.extrairMensagemErro(erro, 'Erro ao inativar cliente.');
         this.AuthNotificacaoService.erro(mensagem);
+        this.cdr.detectChanges();
       }
     });
   }
@@ -112,12 +136,14 @@ export class GerenciadorCliente implements OnInit {
         this.salvando = false;
         this.AuthNotificacaoService.sucesso(resposta?.mensagem || 'Cliente atualizado com sucesso!');
         this.fecharModal();
-        setTimeout(() => this.carregarListaClientes(), 300);
+        this.carregarListaClientes();
+        this.cdr.detectChanges();
       },
       error: (erro: HttpErrorResponse) => {
         this.salvando = false;
         const msg = this.AuthNotificacaoService.extrairMensagemErro(erro, 'Erro ao atualizar cliente.');
         this.AuthNotificacaoService.erro(msg);
+        this.cdr.detectChanges();
       }
     });
   }

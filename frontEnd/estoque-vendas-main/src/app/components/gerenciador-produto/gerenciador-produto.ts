@@ -2,9 +2,9 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthGerenciadorProduto } from '../../services/auth-gerenciador-produto';
+import { AuthNotificacaoService } from '../../services/auth-notificacao';
 import { SelectAllProdDTO } from '../../models/select-all-prod-dto';
 import { HttpErrorResponse } from '@angular/common/http';
-// Importe o seu serviço de notificação aqui, se o tiver, ou use alerts temporários
 
 @Component({
   selector: 'app-gerenciador-produto',
@@ -27,8 +27,14 @@ export class GerenciadorProduto implements OnInit {
   modalAberto: boolean = false;
   salvando: boolean = false;
 
+  // Variáveis para o Modal de Confirmação de Inativação
+  produtoParaInativar: SelectAllProdDTO | null = null;
+  modalConfirmacaoInativarAberto: boolean = false;
+  inativandoProduto: boolean = false;
+
   constructor(
     private authProduto: AuthGerenciadorProduto,
+    private authNotificacaoService: AuthNotificacaoService,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -41,18 +47,18 @@ export class GerenciadorProduto implements OnInit {
     this.authProduto.listarProdutos().subscribe({
       next: (dados: SelectAllProdDTO[]) => {
         this.listaProdutosGeral = dados;
-        this.aplicarFiltros(); // Carrega a tabela assim que os dados chegam
+        this.aplicarFiltros();
         this.carregandoLista = false;
         this.cdr.detectChanges();
       },
       error: (e: any) => {
         console.error('Erro ao buscar produtos', e);
         this.carregandoLista = false;
+        this.cdr.detectChanges();
       }
     });
   }
 
-  // Função disparada ao digitar na barra de pesquisa ou mudar o dropdown
   aplicarFiltros(): void {
     let lista = this.listaProdutosGeral;
 
@@ -71,16 +77,15 @@ export class GerenciadorProduto implements OnInit {
     this.listaProdutosFiltrada = lista;
   }
 
-  // --- LÓGICA DO MODAL ---
+  // --- LÓGICA DO MODAL DE EDIÇÃO ---
 
   abrirModalEdicao(produto: SelectAllProdDTO): void {
-    // Clonamos o objeto para que as alterações não reflitam na tabela de trás 
-    // antes de clicarmos em "Salvar"
     this.produtoEmEdicao = { ...produto }; 
     this.modalAberto = true;
   }
 
   fecharModal(): void {
+    if (this.salvando) return;
     this.modalAberto = false;
     this.produtoEmEdicao = null;
   }
@@ -102,35 +107,55 @@ export class GerenciadorProduto implements OnInit {
       usuarioAtual
     ).subscribe({
       next: (resposta: any) => {
-        alert(resposta?.mensagem || 'Produto atualizado com sucesso!');
-        this.fecharModal();
-        this.carregarProdutos(); // Recarrega a tabela para ver a alteração
         this.salvando = false;
+        this.authNotificacaoService.sucesso(resposta?.mensagem || 'Produto atualizado com sucesso!');
+        this.fecharModal();
+        this.carregarProdutos();
+        this.cdr.detectChanges();
       },
       error: (erro: HttpErrorResponse) => {
-        console.error(erro);
-        alert('Erro ao atualizar produto.');
         this.salvando = false;
+        const mensagem = this.authNotificacaoService.extrairMensagemErro(erro, 'Erro ao atualizar produto.');
+        this.authNotificacaoService.erro(mensagem);
+        this.cdr.detectChanges();
       }
     });
   }
 
+  // --- LÓGICA DO MODAL DE CONFIRMAÇÃO DE INATIVAÇÃO ---
+
   inativar(produto: SelectAllProdDTO, event: Event): void {
-    event.stopPropagation(); // Evita que o Modal abra ao clicar em Inativar
-    
-    const confirmacao = confirm(`Deseja inativar o produto: ${produto.nome}?`);
-    if (!confirmacao) return;
+    event.stopPropagation();
+    this.produtoParaInativar = produto;
+    this.modalConfirmacaoInativarAberto = true;
+  }
+
+  fecharModalInativacao(): void {
+    if (this.inativandoProduto) return;
+    this.modalConfirmacaoInativarAberto = false;
+    this.produtoParaInativar = null;
+  }
+
+  confirmarInativacaoProduto(): void {
+    if (!this.produtoParaInativar || this.inativandoProduto) return;
+    this.inativandoProduto = true;
 
     const usuarioAtual = localStorage.getItem('usuarioLogado') || 'Sistema';
     
-    this.authProduto.inativarProduto(produto.prodId, usuarioAtual).subscribe({
-      next: () => {
-        alert('Produto inativado com sucesso!');
-        this.carregarProdutos(); // Recarrega a tabela para ver o novo status
+    this.authProduto.inativarProduto(this.produtoParaInativar.prodId, usuarioAtual).subscribe({
+      next: (resposta: any) => {
+        this.inativandoProduto = false;
+        this.modalConfirmacaoInativarAberto = false;
+        this.produtoParaInativar = null;
+        this.authNotificacaoService.sucesso(resposta?.mensagem || 'Produto inativado com sucesso!');
+        this.carregarProdutos();
+        this.cdr.detectChanges();
       },
-      error: (e: any) => {
-        console.error(e);
-        alert('Erro ao inativar produto.');
+      error: (erro: HttpErrorResponse) => {
+        this.inativandoProduto = false;
+        const mensagem = this.authNotificacaoService.extrairMensagemErro(erro, 'Erro ao inativar produto.');
+        this.authNotificacaoService.erro(mensagem);
+        this.cdr.detectChanges();
       }
     });
   }

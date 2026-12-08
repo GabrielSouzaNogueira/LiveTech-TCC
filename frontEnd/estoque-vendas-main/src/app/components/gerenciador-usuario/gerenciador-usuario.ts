@@ -22,11 +22,16 @@ export class GerenciadorUsuario implements OnInit {
   filtroStatus: string = 'TODOS';
   carregandoLista: boolean = false;
 
-  // Controle do Modal
+  // Controle do Modal de Edição
   usuarioEmEdicao: UserSelectDTO | null = null;
-  senhaDigitada: string = ''; // Mantemos a senha separada pois ela não vem da busca
+  senhaDigitada: string = '';
   modalAberto: boolean = false;
   salvando: boolean = false;
+
+  // Controle do Modal de Confirmação de Inativação
+  usuarioParaInativar: UserSelectDTO | null = null;
+  modalConfirmacaoInativarAberto: boolean = false;
+  inativandoUsuario: boolean = false;
 
   constructor(
     private AuthGerenciadorUsuarioService: AuthGerenciadorUsuario,
@@ -50,6 +55,7 @@ export class GerenciadorUsuario implements OnInit {
       error: (erro) => {
         console.error('Erro ao buscar usuários', erro);
         this.carregandoLista = false;
+        this.cdr.detectChanges();
       }
     });
   }
@@ -74,15 +80,15 @@ export class GerenciadorUsuario implements OnInit {
 
   abrirModalEdicao(usuario: UserSelectDTO): void {
     this.usuarioEmEdicao = { ...usuario };
-    // Ajusta o cargo para corresponder aos values do select (maiúsculas)
     if (this.usuarioEmEdicao.cargo) {
       this.usuarioEmEdicao.cargo = this.usuarioEmEdicao.cargo.toUpperCase();
     }
-    this.senhaDigitada = ''; // Limpa a senha ao abrir
+    this.senhaDigitada = '';
     this.modalAberto = true;
   }
 
   fecharModal(): void {
+    if (this.salvando) return;
     this.modalAberto = false;
     this.usuarioEmEdicao = null;
     this.senhaDigitada = '';
@@ -90,18 +96,35 @@ export class GerenciadorUsuario implements OnInit {
 
   inativarUsuario(usuario: UserSelectDTO, event: Event): void {
     event.stopPropagation();
-    const confirmacao = confirm(`Tem certeza que deseja inativar o usuário ${usuario.nome}?`);
-    if (!confirmacao) return;
+    this.usuarioParaInativar = usuario;
+    this.modalConfirmacaoInativarAberto = true;
+  }
+
+  fecharModalInativacao(): void {
+    if (this.inativandoUsuario) return;
+    this.modalConfirmacaoInativarAberto = false;
+    this.usuarioParaInativar = null;
+  }
+
+  confirmarInativacaoUsuario(): void {
+    if (!this.usuarioParaInativar || this.inativandoUsuario) return;
+    this.inativandoUsuario = true;
 
     const usuarioAtual = localStorage.getItem('usuarioLogado') || 'Sistema';
-    this.AuthGerenciadorUsuarioService.inativarUsuario(usuario.userId, usuarioAtual).subscribe({
+    this.AuthGerenciadorUsuarioService.inativarUsuario(this.usuarioParaInativar.userId, usuarioAtual).subscribe({
       next: (resposta) => {
-        this.AuthNotificacaoService.sucesso(resposta?.mensagem || `Usuário inativado!`);
-        setTimeout(() => this.carregarListaUsuarios(), 300);
+        this.inativandoUsuario = false;
+        this.modalConfirmacaoInativarAberto = false;
+        this.usuarioParaInativar = null;
+        this.AuthNotificacaoService.sucesso(resposta?.mensagem || 'Usuário inativado com sucesso!');
+        this.carregarListaUsuarios();
+        this.cdr.detectChanges();
       },
       error: (erro: HttpErrorResponse) => {
+        this.inativandoUsuario = false;
         const mensagem = this.AuthNotificacaoService.extrairMensagemErro(erro, 'Erro ao inativar usuário.');
         this.AuthNotificacaoService.erro(mensagem);
+        this.cdr.detectChanges();
       }
     });
   }
@@ -123,14 +146,16 @@ export class GerenciadorUsuario implements OnInit {
     ).subscribe({
       next: (resposta) => {
         this.salvando = false;
-        this.AuthNotificacaoService.sucesso(resposta?.mensagem || 'Usuário atualizado!');
+        this.AuthNotificacaoService.sucesso(resposta?.mensagem || 'Usuário atualizado com sucesso!');
         this.fecharModal();
-        setTimeout(() => this.carregarListaUsuarios(), 300);
+        this.carregarListaUsuarios();
+        this.cdr.detectChanges();
       },
       error: (erro: HttpErrorResponse) => {
         this.salvando = false;
-        const msg = this.AuthNotificacaoService.extrairMensagemErro(erro, 'Erro ao atualizar.');
+        const msg = this.AuthNotificacaoService.extrairMensagemErro(erro, 'Erro ao atualizar usuário.');
         this.AuthNotificacaoService.erro(msg);
+        this.cdr.detectChanges();
       }
     });
   }

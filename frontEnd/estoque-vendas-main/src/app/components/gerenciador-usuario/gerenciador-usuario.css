@@ -43,7 +43,7 @@ tbody tr:hover { background-color: #f0fdf4; }
 .badge-cargo { display: inline-block; padding: 0.25rem 0.5rem; background: #e2e8f0; color: #475569; border-radius: 4px; font-size: 0.75rem; font-weight: 600;}
 
 /* MODAL DE EDIÇÃO E FORMULÁRIO */
-.overlay-modal { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.overlay-modal { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 1000; }
 .modal-conteudo { background: #fff; border-radius: 12px; width: 100%; max-width: 550px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); animation: fadeIn 0.2s ease-out; }
 
 @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
@@ -68,4 +68,35 @@ tbody tr:hover { background-color: #f0fdf4; }
 .btn-primario:hover:not(:disabled) { transform: translateY(-1px); background: #72c172; }
 .btn-primario:disabled { background: #cbd5e1; box-shadow: none; cursor: not-allowed; }
 .btn-secundario { background: #ffffff; color: #475569; border: 1px solid #cbd5e1; }
-.btn-secundario:hover { background: #f8fafc; color: #0f172a; }
+.btn-secundario:hover:not(:disabled) { background: #f8fafc; color: #0f172a; }
+.btn-secundario:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* MODAL DE CONFIRMAÇÃO DE INATIVAÇÃO */
+.modal-confirmacao-conteudo {
+    background: #fff;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 420px;
+    padding: 1.75rem;
+    text-align: center;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+    animation: fadeIn 0.2s ease-out;
+}
+.modal-confirmacao-icone {
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 1rem;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #dc2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.modal-confirmacao-conteudo h3 { margin: 0 0 0.5rem; color: #0f172a; font-size: 1.2rem; }
+.modal-confirmacao-conteudo p { margin: 0 0 1.5rem; color: #64748b; font-size: 0.92rem; line-height: 1.5; }
+.modal-confirmacao-footer { display: flex; gap: 0.75rem; }
+.modal-confirmacao-footer button { flex: 1; padding: 0.75rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 0.92rem; }
+.btn-perigo-modal { background: #ef4444; color: #fff; border: none; box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.35); }
+.btn-perigo-modal:hover:not(:disabled) { background: #dc2626; transform: translateY(-1px); }
+.btn-perigo-modal:disabled { opacity: 0.6; cursor: not-allowed; }
