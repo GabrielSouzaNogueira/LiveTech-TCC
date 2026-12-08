@@ -44,7 +44,8 @@ public class PedidoService {
     private final FormPagRepository formaPagtoRepository;
     private final UserRepository userRepository;
     private final ProdutoRepository produtoRepository;
-    private final ClienteRepository clienteRepository; // <-- NOVO
+    private final ClienteRepository clienteRepository;
+    private final MovimentacaoRepository movimentacaoRepository;
 
     public PedidoService(PedidoRepository pedidoRepository, ProdutoRepository produtoRepository,
                          UserRepository userRepository, FormPagRepository formaPagtoRepository,
@@ -54,6 +55,7 @@ public class PedidoService {
         this.produtoRepository = produtoRepository;
         this.formaPagtoRepository = formaPagtoRepository;
         this.clienteRepository = clienteRepository;
+        this.movimentacaoRepository = movimentacaoRepository;
     }
 
     @Transactional
@@ -176,6 +178,17 @@ public class PedidoService {
         venda.setStatus(PedidoStatus.FINALIZADA);
         Pedido vendaFinalizada = pedidoRepository.save(venda);
 
+        Movimentacao movimentacao = new Movimentacao(
+                AcaoMovimentacao.FINALIZACAO,
+                TipoEntidade.PEDIDO,
+                null,
+                venda.getId(),
+                "Pedido de: " + venda.getCliente().getNome(),
+                "NENHUM",
+                userLogado
+        );
+        movimentacaoRepository.save(movimentacao);
+
 
         return vendaFinalizada;
     }
@@ -247,14 +260,27 @@ public class PedidoService {
         valorTotalCalculado = valorTotalCalculado.subtract(pedido.getDesconto());
         pedido.setValorTotal(valorTotalCalculado);
 
-        return pedidoRepository.save(pedido);
+        Pedido pedidoSalvo = pedidoRepository.save(pedido);
+
+        Movimentacao movimentacao = new Movimentacao(
+                AcaoMovimentacao.ATUALIZACAO,
+                TipoEntidade.PEDIDO,
+                null,
+                pedidoSalvo.getId(),
+                "Pedido de: " + pedido.getCliente().getNome(),
+                "NENHUM",
+                userLogado
+        );
+        movimentacaoRepository.save(movimentacao);
+
+        return pedidoSalvo;
     }
 
     // --- 2. CANCELAR/EXCLUIR VENDA ABERTA (Desistência) ---
     @Transactional
     public void cancelarPedidoAberto(Long vendaId, String usuarioLogado) {
 
-        userRepository.findByNomeIgnoreCase(usuarioLogado)
+        Usuario userLogado = userRepository.findByNomeIgnoreCase(usuarioLogado)
                 .orElseThrow(() -> new UserNotFoundException("Usuário não encontrado"));
 
         Pedido pedido = pedidoRepository.findById(vendaId)
@@ -266,6 +292,17 @@ public class PedidoService {
 
         pedido.setStatus(PedidoStatus.CANCELADA);
         pedidoRepository.save(pedido);
+
+        Movimentacao movimentacao = new Movimentacao(
+                AcaoMovimentacao.CANCELAMENTO,
+                TipoEntidade.PEDIDO,
+                null,
+                pedido.getId(),
+                "Pedido de: " + pedido.getCliente().getNome(),
+                "NENHUM",
+                userLogado
+        );
+        movimentacaoRepository.save(movimentacao);
     }
 
     // --- 3. DEVOLUÇÃO DE VENDA FINALIZADA (Estorno) ---
@@ -294,6 +331,17 @@ public class PedidoService {
 
         // Estorna o status da venda para manter o histórico, mas inutilizar os totais
         pedido.setStatus(PedidoStatus.DEVOLVIDA);
+
+        Movimentacao movimentacao = new Movimentacao(
+                AcaoMovimentacao.DEVOLUCAO,
+                TipoEntidade.PEDIDO,
+                null,
+                pedido.getId(),
+                "Pedido de: " + pedido.getCliente().getNome(),
+                "NENHUM",
+                userLogado
+        );
+        movimentacaoRepository.save(movimentacao);
 
         return pedidoRepository.save(pedido);
     }

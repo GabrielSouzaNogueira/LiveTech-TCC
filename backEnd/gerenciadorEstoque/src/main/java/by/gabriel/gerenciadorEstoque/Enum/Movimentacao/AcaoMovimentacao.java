@@ -5,6 +5,10 @@ public enum AcaoMovimentacao {
     CRIACAO,
     ATUALIZACAO,
     EXCLUSAO,
-    SISTEMA
+    SISTEMA,
+    FINALIZACAO,
+    DEVOLUCAO,
+    CANCELAMENTO
+
 
 }

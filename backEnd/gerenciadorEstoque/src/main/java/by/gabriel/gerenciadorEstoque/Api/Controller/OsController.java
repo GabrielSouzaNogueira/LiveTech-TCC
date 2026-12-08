@@ -34,8 +34,8 @@ public class OsController {
 
     // --- FINALIZAR OS ---
     @PatchMapping("/finalizar/{id}")
-    public ResponseEntity<OsResponseDTO> finalizarOrdemServico(@PathVariable Long id) {
-        OrdemServico osFinalizada = osService.finalizarOs(id);
+    public ResponseEntity<OsResponseDTO> finalizarOrdemServico(@PathVariable Long id,@RequestHeader ("X-Usuario-Logado") String usuarioLogado) {
+        OrdemServico osFinalizada = osService.finalizarOs(id,usuarioLogado);
         return ResponseEntity.ok(converterParaResponseDTO(osFinalizada, "Ordem de Serviço finalizada com sucesso!"));
     }
 
@@ -57,16 +57,17 @@ public class OsController {
     @PutMapping("/atualizar/{id}")
     public ResponseEntity<OsResponseDTO> atualizarOrdemServico(
             @PathVariable Long id,
-            @RequestBody OsDTO dto) {
+            @RequestBody OsDTO dto,
+            @RequestHeader ("X-Usuario-Logado") String usuarioLogado) {
 
-        OrdemServico osAtualizada = osService.atualizarOs(id, dto);
+        OrdemServico osAtualizada = osService.atualizarOs(id, dto, usuarioLogado);
         return ResponseEntity.ok(converterParaResponseDTO(osAtualizada, "Ordem de Serviço atualizada com sucesso!"));
     }
 
     // --- 5. DELETAR OS ---
     @DeleteMapping("/deletar/{id}")
-    public ResponseEntity<Void> deletarOrdemServico(@PathVariable Long id) {
-        osService.deletarOs(id);
+    public ResponseEntity<Void> deletarOrdemServico(@PathVariable Long id,@RequestHeader ("X-Usuario-Logado") String usuarioLogado) {
+        osService.deletarOs(id,usuarioLogado);
         return ResponseEntity.noContent().build();
     }
 

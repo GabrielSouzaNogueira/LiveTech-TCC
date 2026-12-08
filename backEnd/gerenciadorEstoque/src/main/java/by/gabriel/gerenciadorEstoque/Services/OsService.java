@@ -2,6 +2,8 @@ package by.gabriel.gerenciadorEstoque.Services;
 
 import by.gabriel.gerenciadorEstoque.Api.DTO.OS.OsDTO;
 import by.gabriel.gerenciadorEstoque.Api.DTO.OS.consultas.OsListDTO;
+import by.gabriel.gerenciadorEstoque.Enum.Movimentacao.AcaoMovimentacao;
+import by.gabriel.gerenciadorEstoque.Enum.Movimentacao.TipoEntidade;
 import by.gabriel.gerenciadorEstoque.Enum.OS.OsStatus;
 import by.gabriel.gerenciadorEstoque.Exception.Cliente.ClienteNaoEncontrado;
 import by.gabriel.gerenciadorEstoque.Exception.Equipamento.EquipamentoNaoEncontrado;
@@ -10,8 +12,10 @@ import by.gabriel.gerenciadorEstoque.Exception.Os.OsStatusInvalido;
 import by.gabriel.gerenciadorEstoque.Exception.Produto.ProdNotFoundException;
 import by.gabriel.gerenciadorEstoque.Exception.Servico.ServicoNaoEncontradoException;
 import by.gabriel.gerenciadorEstoque.Exception.Usuario.UserNameNotNullException;
+import by.gabriel.gerenciadorEstoque.Exception.Usuario.UserNotFoundException;
 import by.gabriel.gerenciadorEstoque.Model.Cliente.Cliente;
 import by.gabriel.gerenciadorEstoque.Model.Equipamento.Equipamento;
+import by.gabriel.gerenciadorEstoque.Model.Movimentacao.Movimentacao;
 import by.gabriel.gerenciadorEstoque.Model.OS.ItensOsProduto;
 import by.gabriel.gerenciadorEstoque.Model.OS.ItensOsServico;
 import by.gabriel.gerenciadorEstoque.Model.OS.OrdemServico;
@@ -20,6 +24,7 @@ import by.gabriel.gerenciadorEstoque.Model.Servicos.Servicos;
 import by.gabriel.gerenciadorEstoque.Model.Usuario.Usuario;
 import by.gabriel.gerenciadorEstoque.Repository.Cliente.ClienteRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Equipamento.EquipamentoRepository;
+import by.gabriel.gerenciadorEstoque.Repository.Movimentacao.MovimentacaoRepository;
 import by.gabriel.gerenciadorEstoque.Repository.OS.OrdemServicoRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Produto.ProdutoRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Servicos.ServicosRepository;
@@ -40,16 +45,18 @@ public class OsService {
     private final ProdutoRepository produtoRepository;
     private final ServicosRepository servicosRepository;
     private final EquipamentoRepository equipamentoRepository;
+    private final MovimentacaoRepository movimentacaoRepository;
 
     public OsService(OrdemServicoRepository osRepository, ClienteRepository clienteRepository,
                      UserRepository usuarioRepository, ProdutoRepository produtoRepository,
-                     ServicosRepository servicosRepository,EquipamentoRepository equipamentoRepository) {
+                     ServicosRepository servicosRepository,EquipamentoRepository equipamentoRepository,MovimentacaoRepository movimentacaoRepository) {
         this.osRepository = osRepository;
         this.clienteRepository = clienteRepository;
         this.usuarioRepository = usuarioRepository;
         this.produtoRepository = produtoRepository;
         this.servicosRepository = servicosRepository;
         this.equipamentoRepository = equipamentoRepository;
+        this.movimentacaoRepository = movimentacaoRepository;
     }
 
     // --- CRIAÇÃO ---
@@ -137,8 +144,10 @@ public class OsService {
 
     // --- ATUALIZAÇÃO ---
     @Transactional
-    public OrdemServico atualizarOs(Long id, OsDTO dto) {
+    public OrdemServico atualizarOs(Long id, OsDTO dto, String usuarioLogado) {
         OrdemServico os = buscarPorId(id);
+
+        Usuario userLogado = usuarioRepository.findByNomeIgnoreCase(usuarioLogado).orElseThrow(() -> new UserNotFoundException("Usuario não encontrado"));
 
         if (os.getStatus() == OsStatus.FINALIZADA || os.getStatus() == OsStatus.CANCELADA) {
             throw new OsStatusInvalido("Não é possível alterar os dados de uma Ordem de Serviço finalizada ou cancelada.");
@@ -220,12 +229,26 @@ public class OsService {
         BigDecimal totalGeral = totalProd.add(totalServ).subtract(desc);
         os.setValorTotalGeral(totalGeral);
 
+        Movimentacao movimentacao = new Movimentacao(
+                AcaoMovimentacao.ATUALIZACAO,
+                TipoEntidade.OS,
+                null,
+                os.getId(),
+                "OS de: " + os.getCliente().getNome(),
+                "NENHUM",
+                userLogado
+        );
+        movimentacaoRepository.save(movimentacao);
+
         return osRepository.save(os);
     }
 
     // --- FINALIZAÇÃO ---
     @Transactional
-    public OrdemServico finalizarOs(Long id) {
+    public OrdemServico finalizarOs(Long id, String usuarioLogado) {
+
+        Usuario userLogado = usuarioRepository.findByNomeIgnoreCase(usuarioLogado).orElseThrow(() -> new UserNotFoundException("Usuario não encontrado"));
+
         OrdemServico os = buscarPorId(id);
 
         if (os.getStatus() == OsStatus.FINALIZADA) {
@@ -238,17 +261,41 @@ public class OsService {
         os.setStatus(OsStatus.FINALIZADA);
         os.setDataFinalizacao(LocalDateTime.now());
 
+        Movimentacao movimentacao = new Movimentacao(
+                AcaoMovimentacao.FINALIZACAO,
+                TipoEntidade.OS,
+                null,
+                os.getId(),
+                "OS de: " + os.getCliente().getNome(),
+                "NENHUM",
+                userLogado
+        );
+        movimentacaoRepository.save(movimentacao);
+
         return osRepository.save(os);
     }
 
     // --- DELEÇÃO ---
     @Transactional
-    public void deletarOs(Long id) {
+    public void deletarOs(Long id, String usuarioLogado) {
         OrdemServico os = buscarPorId(id);
+
+        Usuario userLogado = usuarioRepository.findByNomeIgnoreCase(usuarioLogado).orElseThrow(() -> new UserNotFoundException("Usuario não encontrado"));
 
         if (os.getStatus() == OsStatus.FINALIZADA) {
             throw new OsStatusInvalido("Não é possível excluir uma OS que já foi Finalizada.");
         }
+
+        Movimentacao movimentacao = new Movimentacao(
+                AcaoMovimentacao.CANCELAMENTO,
+                TipoEntidade.OS,
+                null,
+                os.getId(),
+                "OS de: " + os.getCliente().getNome(),
+                "NENHUM",
+                userLogado
+        );
+        movimentacaoRepository.save(movimentacao);
 
         osRepository.delete(os);
     }
