@@ -63,4 +63,8 @@ export class AuthOS {
     const headers = new HttpHeaders({ 'X-Usuario-Logado': localStorage.getItem('usuarioLogado') || 'Admin' });
     return this.http.get<EquipamentoResumoDTO[]>(`${this.urlEquipamentos}/buscar-modal?termo=${termo}`, { headers });
   }
+
+  buscarDetalhesPorId(id: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/detalhes/${id}`);
+  }
 }

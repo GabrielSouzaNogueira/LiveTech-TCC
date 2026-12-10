@@ -68,9 +68,12 @@ export class Pedido implements OnInit {
     }
   }
 
+  get subtotalCarrinho(): number {
+    return this.itensCarrinho.reduce((soma, item) => soma + item.subtotal, 0);
+  }
+
   get valorTotalCarrinho(): number {
-    const totalItens = this.itensCarrinho.reduce((soma, item) => soma + item.subtotal, 0);
-    const total = totalItens - (this.descontoDigitado || 0);
+    const total = this.subtotalCarrinho - (this.descontoDigitado || 0);
     return total > 0 ? total : 0;
   }
 
@@ -103,8 +106,6 @@ export class Pedido implements OnInit {
   }
 
   selecionarCliente(cliente: ClienteSelectDTO): void {
-    // Usamos o Number() para forçar a conversão caso venha como string
-    // e o || null para caso venha undefined
     this.clienteIdSelecionado = cliente.id ? Number(cliente.id) : null; 
     this.termoBuscaCliente = `${cliente.nome} ${cliente.sobrenome}`;
     this.dropdownClienteAberto = false;
@@ -133,7 +134,6 @@ export class Pedido implements OnInit {
   }
 
   fecharDropdowns(event: FocusEvent): void {
-    // Timeout para dar tempo do evento 'mousedown' das listas ser disparado antes de esconder
     setTimeout(() => {
       this.dropdownClienteAberto = false;
       this.dropdownProdutoAberto = false;
@@ -180,7 +180,6 @@ export class Pedido implements OnInit {
     this.termoBuscaCliente = `${pedido.cliente.nome} ${pedido.cliente.sobrenome}`;
     this.descontoDigitado = pedido.desconto || 0;
     
-    // NOTA: mantive pedido.itensVenda conforme o seu DTO atual.
     this.itensCarrinho = pedido.itensVenda.map(item => ({
       produtoId: item.produto.prodId,
       nome: item.produto.nome,
@@ -207,12 +206,23 @@ export class Pedido implements OnInit {
 
   salvarPedido(): void {
     if (this.carregando || !this.podeSalvar) return;
+
+    const desconto = Number(this.descontoDigitado) || 0;
+    if (desconto < 0) {
+      this.authNotificacaoService.erro('O desconto não pode ser negativo.');
+      return;
+    }
+    if (desconto > this.subtotalCarrinho) {
+      this.authNotificacaoService.erro('O desconto não pode ser maior que o subtotal do pedido.');
+      return;
+    }
+
     this.carregando = true;
 
     const usuarioAtual = localStorage.getItem('usuarioLogado') || 'Sistema';
     const dto: PedidoRequestDTO = {
       clienteId: this.clienteIdSelecionado as number,
-      desconto: this.descontoDigitado || 0,
+      desconto,
       itensPedido: this.itensCarrinho.map(item => ({
         produtoId: item.produtoId,
         quantidade: item.quantidade
@@ -229,11 +239,13 @@ export class Pedido implements OnInit {
         this.authNotificacaoService.sucesso(resposta?.mensagem || 'Pedido salvo!');
         this.limparFormulario();
         this.carregarProdutos();
+        this.cdr.detectChanges();
       },
       error: (erro: HttpErrorResponse) => {
         this.carregando = false;
         const msg = this.authNotificacaoService.extrairMensagemErro(erro, 'Erro ao salvar o pedido.');
         this.authNotificacaoService.erro(msg);
+        this.cdr.detectChanges();
       }
     });
   }

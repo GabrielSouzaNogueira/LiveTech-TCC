@@ -80,11 +80,29 @@ export class GerenciadorUsuario implements OnInit {
 
   abrirModalEdicao(usuario: UserSelectDTO): void {
     this.usuarioEmEdicao = { ...usuario };
+
+    // Se vier apenas "(" ou caracteres sem números do banco, limpa o campo
+    const digitosTelefone = (this.usuarioEmEdicao.telefone || '').replace(/\D/g, '');
+    if (!digitosTelefone) {
+      this.usuarioEmEdicao.telefone = '';
+    }
+
     if (this.usuarioEmEdicao.cargo) {
       this.usuarioEmEdicao.cargo = this.usuarioEmEdicao.cargo.toUpperCase();
     }
     this.senhaDigitada = '';
     this.modalAberto = true;
+  }
+
+  limparTelefoneSeIncompleto(event: Event): void {
+    if (!this.usuarioEmEdicao) return;
+    const input = event.target as HTMLInputElement;
+    const digitos = (input.value || '').replace(/\D/g, '');
+
+    if (!digitos) {
+      this.usuarioEmEdicao.telefone = '';
+      input.value = '';
+    }
   }
 
   fecharModal(): void {

@@ -231,10 +231,22 @@ export class OsComponent implements OnInit {
       return;
     }
 
+    // 4. REGRA DE NEGÓCIO: Desconto não pode ser negativo nem maior que o subtotal
+    const desconto = Number(this.novaOs.desconto) || 0;
+    if (desconto < 0) {
+      this.authNotificacaoService.erro('O desconto não pode ser negativo.');
+      return;
+    }
+    if (desconto > this.subtotalOS) {
+      this.authNotificacaoService.erro('O desconto não pode ser maior que o subtotal da Ordem de Serviço.');
+      return;
+    }
+
     this.salvando = true;
 
     const payload = { 
-      ...this.novaOs, 
+      ...this.novaOs,
+      desconto,
       dataPrevisao: this.novaOs.dataPrevisao.includes('T') ? this.novaOs.dataPrevisao : this.novaOs.dataPrevisao + 'T00:00:00' 
     };
 
@@ -281,35 +293,48 @@ export class OsComponent implements OnInit {
     });
   }
 
-  // --- FUNÇÃO DE ATUALIZAR (CARREGAR DADOS PARA EDIÇÃO) ---
+  // --- FUNÇÃO DE ATUALIZAR (CARREGAR DADOS COMPLETOS PARA EDIÇÃO) ---
   editarOS(os: OsListDTO) {
     if (os.status === 'FINALIZADA' || os.status === 'CANCELADA') {
       this.authNotificacaoService.erro('Não é possível editar uma OS Finalizada ou Cancelada.');
       return;
     }
 
-    this.editandoId = os.id;
-    const nomeOsNormalizado = (os.nomeCliente || '').trim().toLowerCase();
-    const cliente = this.clientesLista.find(c => {
-      const nomeCompleto = `${c.nome} ${c.sobrenome || ''}`.trim().toLowerCase();
-      return nomeCompleto === nomeOsNormalizado || c.nome.trim().toLowerCase() === nomeOsNormalizado;
-    });
-    
-    this.termoBuscaCliente = cliente ? `${cliente.nome} ${cliente.sobrenome || ''}`.trim() : os.nomeCliente;
-    this.equipamentoSelecionadoNome = `${os.equipamentoModelo} (SN: ${os.equipamentoNumeroSerie})`;
-    
-    const osCompleta = os as any;
-    this.novaOs = {
-      clienteId: cliente ? cliente.id : 0,
-      equipamentoId: os.equipamentoId,
-      defeitoRelatado: os.observacoes || '',
-      desconto: osCompleta.desconto || 0,
-      dataPrevisao: os.dataPrevisao ? os.dataPrevisao.substring(0, 10) : '',
-      itensProduto: Array.isArray(osCompleta.itensProduto) ? [...osCompleta.itensProduto] : [],
-      itensServico: Array.isArray(osCompleta.itensServico) ? [...osCompleta.itensServico] : []
-    };
+    this.osService.buscarDetalhesPorId(os.id).subscribe({
+      next: (detalhe) => {
+        this.editandoId = detalhe.id;
+        this.termoBuscaCliente = detalhe.nomeCliente || os.nomeCliente;
+        this.equipamentoSelecionadoNome = `${detalhe.equipamentoModelo} (SN: ${detalhe.equipamentoNumeroSerie})`;
 
-    this.mudarAba('abrir');
+        this.novaOs = {
+          clienteId: Number(detalhe.clienteId) || 0,
+          equipamentoId: Number(detalhe.equipamentoId) || 0,
+          defeitoRelatado: detalhe.defeitoRelatado || '',
+          desconto: detalhe.desconto || 0,
+          dataPrevisao: detalhe.dataPrevisao ? detalhe.dataPrevisao.substring(0, 10) : '',
+          itensProduto: Array.isArray(detalhe.itensProduto)
+            ? detalhe.itensProduto.map((p: any) => ({
+                produtoId: Number(p.produtoId),
+                quantidade: Number(p.quantidade)
+              }))
+            : [],
+          itensServico: Array.isArray(detalhe.itensServico)
+            ? detalhe.itensServico.map((s: any) => ({
+                servicoId: Number(s.servicoId),
+                quantidade: Number(s.quantidade)
+              }))
+            : []
+        };
+
+        this.mudarAba('abrir');
+        this.cdr.detectChanges();
+      },
+      error: (erro: HttpErrorResponse) => {
+        const msg = this.authNotificacaoService.extrairMensagemErro(erro, 'Erro ao carregar os detalhes da OS para edição.');
+        this.authNotificacaoService.erro(msg);
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   // --- FUNÇÃO DE FINALIZAR (ABERTURA E CONFIRMAÇÃO DO MODAL) ---
