@@ -174,38 +174,95 @@ public class UserService {
         }
 
         // EMAIL
-        if(dto.email() != null && !dto.email().isBlank() && !dto.email().equalsIgnoreCase(usuarioAlterado.getEmail())) {
-            usuarioAlterado.setEmail(dto.email().toLowerCase());
-            movimentacaoRepository.save(new Movimentacao(AcaoMovimentacao.ATUALIZACAO, TipoEntidade.USUARIO, usuarioAlterado.getUserId(), null, usuarioAlterado.getNome(), "EMAIL", userLogado));
+        if (dto.email() != null) {
+            String emailLimpo = dto.email().trim();
+
+            if (emailLimpo.isEmpty()) {
+                if (usuarioAlterado.getEmail() != null) {
+                    usuarioAlterado.setEmail(null);
+                    movimentacaoRepository.save(new Movimentacao(
+                            AcaoMovimentacao.ATUALIZACAO,
+                            TipoEntidade.USUARIO,
+                            usuarioAlterado.getUserId(),
+                            null,
+                            usuarioAlterado.getNome(),
+                            "EMAIL",
+                            userLogado
+                    ));
+                }
+            } else if (!emailLimpo.equalsIgnoreCase(usuarioAlterado.getEmail())) {
+                boolean existeEmail = userRepository.existsByEmailIgnoreCaseAndUserIdNot(
+                        emailLimpo,
+                        usuarioAlterado.getUserId()
+                );
+
+                if (existeEmail) {
+                    throw new EmailAlreadyExistException("Este e-mail já está cadastrado para outro usuário.");
+                }
+
+                usuarioAlterado.setEmail(emailLimpo);
+                movimentacaoRepository.save(new Movimentacao(
+                        AcaoMovimentacao.ATUALIZACAO,
+                        TipoEntidade.USUARIO,
+                        usuarioAlterado.getUserId(),
+                        null,
+                        usuarioAlterado.getNome(),
+                        "EMAIL",
+                        userLogado
+                ));
+            }
         }
+
+
 
         // TELEFONE
         if (dto.telefone() != null) {
+            String telefoneLimpo = dto.telefone().trim();
 
-            boolean exiteTelefone = usuarioTelefoneRepository.existsByUsuarioUserIdAndTelefone(usuarioAlterado.getUserId(), dto.telefone());
-
-            if (!exiteTelefone) {
-
-                // === A LÓGICA DE SUBSTITUIÇÃO ENTRA AQUI ===
+            if (telefoneLimpo.isEmpty()) {
+                // Se o usuário apagou o telefone no modal, remove o registro existente
                 if (!usuarioAlterado.getTelefones().isEmpty()) {
-                    // Se o usuário já tem um telefone cadastrado, pegamos ele (posição 0) e atualizamos
                     UsuarioTelefone telefoneAtual = usuarioAlterado.getTelefones().get(0);
-                    telefoneAtual.setTelefone(dto.telefone());
+                    usuarioAlterado.getTelefones().remove(telefoneAtual);
+                    usuarioTelefoneRepository.delete(telefoneAtual);
 
-                    usuarioTelefoneRepository.save(telefoneAtual); // Faz UPDATE
-                } else {
-                    // Se ele não tinha nenhum telefone, criamos um novo
-                    UsuarioTelefone novoTelefone = new UsuarioTelefone();
-                    novoTelefone.setTelefone(dto.telefone());
-                    novoTelefone.setUsuario(usuarioAlterado);
-
-                    usuarioTelefoneRepository.save(novoTelefone); // Faz INSERT
+                    movimentacaoRepository.save(new Movimentacao(
+                            AcaoMovimentacao.ATUALIZACAO, TipoEntidade.USUARIO,
+                            usuarioAlterado.getUserId(), null, usuarioAlterado.getNome(),
+                            "TELEFONE", userLogado
+                    ));
                 }
+            } else {
+                String telefoneAtualDoUsuario = usuarioAlterado.getTelefones().isEmpty()
+                        ? null
+                        : usuarioAlterado.getTelefones().get(0).getTelefone();
 
-                movimentacaoRepository.save(new Movimentacao(AcaoMovimentacao.ATUALIZACAO, TipoEntidade.USUARIO, usuarioAlterado.getUserId(), null, usuarioAlterado.getNome(), "TELEFONE", userLogado));
-            }
-            else {
-                throw new TelefoneExistente("Este telefone já existe para este Usuário");
+                // Só executa validação, UPDATE/INSERT e log se o número realmente mudou
+                if (!telefoneLimpo.equals(telefoneAtualDoUsuario)) {
+                    boolean existeTelefone = usuarioTelefoneRepository
+                            .existsByUsuarioUserIdAndTelefone(usuarioAlterado.getUserId(), telefoneLimpo);
+
+                    if (!existeTelefone) {
+                        if (!usuarioAlterado.getTelefones().isEmpty()) {
+                            UsuarioTelefone telefoneAtual = usuarioAlterado.getTelefones().get(0);
+                            telefoneAtual.setTelefone(telefoneLimpo);
+                            usuarioTelefoneRepository.save(telefoneAtual); // Faz UPDATE
+                        } else {
+                            UsuarioTelefone novoTelefone = new UsuarioTelefone();
+                            novoTelefone.setTelefone(telefoneLimpo);
+                            novoTelefone.setUsuario(usuarioAlterado);
+                            usuarioTelefoneRepository.save(novoTelefone); // Faz INSERT
+                        }
+
+                        movimentacaoRepository.save(new Movimentacao(
+                                AcaoMovimentacao.ATUALIZACAO, TipoEntidade.USUARIO,
+                                usuarioAlterado.getUserId(), null, usuarioAlterado.getNome(),
+                                "TELEFONE", userLogado
+                        ));
+                    } else {
+                        throw new TelefoneExistente("Este telefone já existe para este Usuário");
+                    }
+                }
             }
         }
 

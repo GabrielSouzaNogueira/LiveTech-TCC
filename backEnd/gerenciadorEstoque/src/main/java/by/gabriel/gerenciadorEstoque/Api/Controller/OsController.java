@@ -1,6 +1,7 @@
 package by.gabriel.gerenciadorEstoque.Api.Controller;
 
 import by.gabriel.gerenciadorEstoque.Api.DTO.OS.OsDTO;
+import by.gabriel.gerenciadorEstoque.Api.DTO.OS.consultas.OsDetalheDTO;
 import by.gabriel.gerenciadorEstoque.Api.DTO.OS.consultas.OsListDTO;
 import by.gabriel.gerenciadorEstoque.Api.DTO.Response.OsResponseDTO;
 import by.gabriel.gerenciadorEstoque.Model.OS.OrdemServico;
@@ -83,5 +84,11 @@ public class OsController {
                 os.getDataPrevisao(),
                 mensagem
         );
+    }
+
+    // --- 3.1 BUSCAR DETALHES COMPLETOS PARA EDIÇÃO ---
+    @GetMapping("/detalhes/{id}")
+    public ResponseEntity<OsDetalheDTO> buscarDetalhesPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(osService.buscarDetalhesPorId(id));
     }
 }

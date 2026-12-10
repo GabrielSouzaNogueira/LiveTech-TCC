@@ -16,13 +16,14 @@ import by.gabriel.gerenciadorEstoque.Model.Usuario.Usuario;
 import by.gabriel.gerenciadorEstoque.Enum.Usuario.UserStatus;
 
 @Repository
-public interface UserRepository extends JpaRepository<Usuario, UUID>{
+public interface UserRepository extends JpaRepository<Usuario, UUID> {
 
     // Busca usuário pelo nome (para login)
     Optional<Usuario> findByNomeIgnoreCase(String nome);
 
-
     Optional<Usuario> findByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndUserIdNot(String email, UUID userId);
 
     @EntityGraph(attributePaths = "telefones")
     @Query("SELECT u FROM Usuario u WHERE u.userStatus = :status ORDER BY u.nome ASC")

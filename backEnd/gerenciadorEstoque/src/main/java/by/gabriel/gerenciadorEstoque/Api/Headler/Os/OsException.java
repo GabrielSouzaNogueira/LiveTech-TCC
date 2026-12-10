@@ -1,6 +1,7 @@
 package by.gabriel.gerenciadorEstoque.Api.Headler.Os;
 
 import by.gabriel.gerenciadorEstoque.Api.DTO.Response.ResponseDTO;
+import by.gabriel.gerenciadorEstoque.Exception.Os.DescontoInvalidoException;
 import by.gabriel.gerenciadorEstoque.Exception.Os.OsNaoEncontradoException;
 import by.gabriel.gerenciadorEstoque.Exception.Os.OsStatusInvalido;
 import org.springframework.core.annotation.Order;
@@ -31,5 +32,10 @@ public class OsException {
 
     }
 
+    @ExceptionHandler(DescontoInvalidoException.class)
+    public ResponseEntity<ResponseDTO> handlerDescontoInvalido(DescontoInvalidoException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ResponseDTO(false, ex.getMessage(), "DESCONTO_INVALIDO", Instant.now().toString()));
+    }
 
 }

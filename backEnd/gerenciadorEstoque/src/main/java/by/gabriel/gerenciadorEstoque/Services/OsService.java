@@ -1,12 +1,14 @@
 package by.gabriel.gerenciadorEstoque.Services;
 
 import by.gabriel.gerenciadorEstoque.Api.DTO.OS.OsDTO;
+import by.gabriel.gerenciadorEstoque.Api.DTO.OS.consultas.OsDetalheDTO;
 import by.gabriel.gerenciadorEstoque.Api.DTO.OS.consultas.OsListDTO;
 import by.gabriel.gerenciadorEstoque.Enum.Movimentacao.AcaoMovimentacao;
 import by.gabriel.gerenciadorEstoque.Enum.Movimentacao.TipoEntidade;
 import by.gabriel.gerenciadorEstoque.Enum.OS.OsStatus;
 import by.gabriel.gerenciadorEstoque.Exception.Cliente.ClienteNaoEncontrado;
 import by.gabriel.gerenciadorEstoque.Exception.Equipamento.EquipamentoNaoEncontrado;
+import by.gabriel.gerenciadorEstoque.Exception.Os.DescontoInvalidoException;
 import by.gabriel.gerenciadorEstoque.Exception.Os.OsNaoEncontradoException;
 import by.gabriel.gerenciadorEstoque.Exception.Os.OsStatusInvalido;
 import by.gabriel.gerenciadorEstoque.Exception.Produto.ProdNotFoundException;
@@ -29,6 +31,7 @@ import by.gabriel.gerenciadorEstoque.Repository.OS.OrdemServicoRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Produto.ProdutoRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Servicos.ServicosRepository;
 import by.gabriel.gerenciadorEstoque.Repository.Usuario.UserRepository;
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,10 +66,10 @@ public class OsService {
     @Transactional
     public OrdemServico criarOs(OsDTO dto, String usuarioLogado) {
         Cliente cliente = clienteRepository.findById(dto.clienteId())
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado!"));
+                .orElseThrow(() -> new ClienteNaoEncontrado("Cliente não encontrado!"));
 
         Usuario usuario = usuarioRepository.findByNomeIgnoreCase(usuarioLogado)
-                .orElseThrow(() -> new UserNameNotNullException("Usuario Logado não encontrado"));
+                .orElseThrow(() -> new UserNameNotNullException("Usuário logado não encontrado"));
 
         Equipamento equipamento = equipamentoRepository.findById(dto.equipamentoId())
                 .orElseThrow(() -> new EquipamentoNaoEncontrado("Equipamento não encontrado"));
@@ -74,17 +77,11 @@ public class OsService {
         OrdemServico os = new OrdemServico();
         os.setCliente(cliente);
         os.setUsuario(usuario);
-
-        // CORREÇÃO AQUI: setEquipamento em vez de setDescricaoEquipamento
         os.setEquipamento(equipamento);
-
         os.setObservacoes(dto.defeitoRelatado());
         os.setDataAbertura(LocalDateTime.now());
         os.setDataPrevisao(dto.dataPrevisao());
         os.setStatus(OsStatus.ABERTA);
-
-        BigDecimal descontoFinal = dto.desconto() != null ? dto.desconto() : BigDecimal.ZERO;
-        os.setDesconto(descontoFinal);
 
         BigDecimal totalProdutos = BigDecimal.ZERO;
         BigDecimal totalServicos = BigDecimal.ZERO;
@@ -125,9 +122,21 @@ public class OsService {
             }
         }
 
+        BigDecimal subtotal = totalProdutos.add(totalServicos);
+        BigDecimal descontoFinal = dto.desconto() != null ? dto.desconto() : BigDecimal.ZERO;
+
+        if (descontoFinal.compareTo(BigDecimal.ZERO) < 0) {
+            throw new DescontoInvalidoException("O desconto não pode ser negativo.");
+        }
+
+        if (descontoFinal.compareTo(subtotal) > 0) {
+            throw new DescontoInvalidoException("O desconto não pode ser maior que o valor total dos itens (R$ " + subtotal + ").");
+        }
+
+        os.setDesconto(descontoFinal);
         os.setValorTotalProdutos(totalProdutos);
         os.setValorTotalServicos(totalServicos);
-        os.setValorTotalGeral(totalProdutos.add(totalServicos).subtract(descontoFinal));
+        os.setValorTotalGeral(subtotal.subtract(descontoFinal));
 
         return osRepository.save(os);
     }
@@ -137,6 +146,7 @@ public class OsService {
         return osRepository.filtrarOS(null, null, null, null, null, null);
     }
 
+    @Transactional(readOnly = true)
     public OrdemServico buscarPorId(Long id) {
         return osRepository.findById(id)
                 .orElseThrow(() -> new OsNaoEncontradoException("Ordem de Serviço não encontrada!"));
@@ -147,7 +157,8 @@ public class OsService {
     public OrdemServico atualizarOs(Long id, OsDTO dto, String usuarioLogado) {
         OrdemServico os = buscarPorId(id);
 
-        Usuario userLogado = usuarioRepository.findByNomeIgnoreCase(usuarioLogado).orElseThrow(() -> new UserNotFoundException("Usuario não encontrado"));
+        Usuario userLogado = usuarioRepository.findByNomeIgnoreCase(usuarioLogado)
+                .orElseThrow(() -> new UserNotFoundException("Usuário não encontrado"));
 
         if (os.getStatus() == OsStatus.FINALIZADA || os.getStatus() == OsStatus.CANCELADA) {
             throw new OsStatusInvalido("Não é possível alterar os dados de uma Ordem de Serviço finalizada ou cancelada.");
@@ -162,8 +173,6 @@ public class OsService {
         if (dto.equipamentoId() != null) {
             Equipamento equipamento = equipamentoRepository.findById(dto.equipamentoId())
                     .orElseThrow(() -> new EquipamentoNaoEncontrado("Equipamento não encontrado com este ID ou Inativado"));
-
-            // CORREÇÃO AQUI: setEquipamento em vez de setDescricaoEquipamento
             os.setEquipamento(equipamento);
         }
 
@@ -221,13 +230,20 @@ public class OsService {
             os.setValorTotalServicos(totalServicos);
         }
 
-        // Adicionado um pequeno tratamento para evitar NullPointerException caso uma das listas venha vazia no Update
         BigDecimal totalProd = os.getValorTotalProdutos() != null ? os.getValorTotalProdutos() : BigDecimal.ZERO;
         BigDecimal totalServ = os.getValorTotalServicos() != null ? os.getValorTotalServicos() : BigDecimal.ZERO;
+        BigDecimal subtotal = totalProd.add(totalServ);
         BigDecimal desc = os.getDesconto() != null ? os.getDesconto() : BigDecimal.ZERO;
 
-        BigDecimal totalGeral = totalProd.add(totalServ).subtract(desc);
-        os.setValorTotalGeral(totalGeral);
+        if (desc.compareTo(BigDecimal.ZERO) < 0) {
+            throw new DescontoInvalidoException("O desconto não pode ser negativo.");
+        }
+
+        if (desc.compareTo(subtotal) > 0) {
+            throw new DescontoInvalidoException("O desconto não pode ser maior que o valor total dos itens (R$ " + subtotal + ").");
+        }
+
+        os.setValorTotalGeral(subtotal.subtract(desc));
 
         Movimentacao movimentacao = new Movimentacao(
                 AcaoMovimentacao.ATUALIZACAO,
@@ -247,7 +263,8 @@ public class OsService {
     @Transactional
     public OrdemServico finalizarOs(Long id, String usuarioLogado) {
 
-        Usuario userLogado = usuarioRepository.findByNomeIgnoreCase(usuarioLogado).orElseThrow(() -> new UserNotFoundException("Usuario não encontrado"));
+        Usuario userLogado = usuarioRepository.findByNomeIgnoreCase(usuarioLogado)
+                .orElseThrow(() -> new UserNotFoundException("Usuário não encontrado"));
 
         OrdemServico os = buscarPorId(id);
 
@@ -260,6 +277,7 @@ public class OsService {
 
         os.setStatus(OsStatus.FINALIZADA);
         os.setDataFinalizacao(LocalDateTime.now());
+        Hibernate.initialize(os.getEquipamento());
 
         Movimentacao movimentacao = new Movimentacao(
                 AcaoMovimentacao.FINALIZACAO,
@@ -298,5 +316,46 @@ public class OsService {
         movimentacaoRepository.save(movimentacao);
 
         osRepository.delete(os);
+    }
+
+    @Transactional(readOnly = true)
+    public OsDetalheDTO buscarDetalhesPorId(Long id) {
+        OrdemServico os = buscarPorId(id);
+
+        String nomeCliente = os.getCliente().getNome()
+                + (os.getCliente().getSobrenome() != null ? " " + os.getCliente().getSobrenome() : "");
+
+        List<OsDetalheDTO.ItemProdutoDetalheDTO> produtos = os.getItensProduto().stream()
+                .map(item -> new OsDetalheDTO.ItemProdutoDetalheDTO(
+                        item.getProduto().getProdId(),
+                        item.getProduto().getNome(),
+                        item.getQuantidade(),
+                        item.getPrecoUnitario()
+                ))
+                .toList();
+
+        List<OsDetalheDTO.ItemServicoDetalheDTO> servicos = os.getItensServico().stream()
+                .map(item -> new OsDetalheDTO.ItemServicoDetalheDTO(
+                        item.getServico().getServicosId(),
+                        item.getServico().getDescServico(),
+                        item.getQuantidade(),
+                        item.getPrecoUnitario()
+                ))
+                .toList();
+
+        return new OsDetalheDTO(
+                os.getId(),
+                os.getCliente().getId(),
+                nomeCliente.trim(),
+                os.getEquipamento().getId(),
+                os.getEquipamento().getModelo(),
+                os.getEquipamento().getNumeroSerie(),
+                os.getObservacoes(),
+                os.getDesconto() != null ? os.getDesconto() : BigDecimal.ZERO,
+                os.getDataPrevisao(),
+                os.getStatus(),
+                produtos,
+                servicos
+        );
     }
 }

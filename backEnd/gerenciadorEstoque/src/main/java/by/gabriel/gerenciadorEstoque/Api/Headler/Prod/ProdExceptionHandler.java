@@ -2,7 +2,10 @@ package by.gabriel.gerenciadorEstoque.Api.Headler.Prod;
 
 import by.gabriel.gerenciadorEstoque.Api.DTO.Response.ResponseDTO;
 import by.gabriel.gerenciadorEstoque.Exception.Produto.*;
+import by.gabriel.gerenciadorEstoque.Exception.Usuario.UserNotFoundException;
+import by.gabriel.gerenciadorEstoque.Exception.Usuario.UserNotPermission;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -21,21 +24,33 @@ public class ProdExceptionHandler {
     }
 
     @ExceptionHandler(CostOrSellBellowZeroException.class)
-    public ResponseEntity<ResponseDTO> handlerCostOrSellBellowZero(CostOrSellBellowZeroException ex) { // Corrigido: Tipo do parâmetro alterado para bater com a Exception
+    public ResponseEntity<ResponseDTO> handlerCostOrSellBellowZero(CostOrSellBellowZeroException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ResponseDTO(false, ex.getMessage(), "COST_SELL_BELLOW_ZERO", Instant.now().toString()));
     }
 
     @ExceptionHandler(ProdNotFoundException.class)
     public ResponseEntity<ResponseDTO> handlerProdNotFound(ProdNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND) // Alterado para 404 NOT FOUND que é o padrão para recurso não encontrado
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ResponseDTO(false, ex.getMessage(), "PROD_NOT_FOUND", Instant.now().toString()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ResponseDTO> handlerAccessDeniedException(AccessDeniedException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN) // Alterado para 403 FORBIDDEN para erros de permissão
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(new ResponseDTO(false, ex.getMessage(), "CARGO_INVALIDO", Instant.now().toString()));
+    }
+
+    @ExceptionHandler(UserNotPermission.class)
+    public ResponseEntity<ResponseDTO> handlerUserNotPermission(UserNotPermission ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ResponseDTO(false, ex.getMessage(), "USER_NOT_PERMISSION", Instant.now().toString()));
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<ResponseDTO> handlerUserNotFound(UserNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ResponseDTO(false, ex.getMessage(), "USER_NOT_FOUND", Instant.now().toString()));
     }
 
     @ExceptionHandler(QuantidadeMenorZeroException.class)
@@ -65,7 +80,7 @@ public class ProdExceptionHandler {
     @ExceptionHandler(CodBarraVazioException.class)
     public ResponseEntity<ResponseDTO> handlerCodBarraVazioException(CodBarraVazioException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ResponseDTO(false, "Codigo de barras não pode ser vazio", "COD_BARRA_NULL", Instant.now().toString()));
+                .body(new ResponseDTO(false, "Código de barras não pode ser vazio", "COD_BARRA_NULL", Instant.now().toString()));
     }
 
     @ExceptionHandler(ListaProdVaziaException.class)
@@ -98,5 +113,9 @@ public class ProdExceptionHandler {
                 .body(new ResponseDTO(false, "Marca do produto não pode estar vazia", "MARCA_NOT_NULL", Instant.now().toString()));
     }
 
-    //MarcaNotNullException
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ResponseDTO> handlerDataIntegrityViolation(DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ResponseDTO(false, "Não foi possível salvar: já existe um registro com esses dados ou há restrição no banco.", "DATA_INTEGRITY_ERROR", Instant.now().toString()));
+    }
 }
